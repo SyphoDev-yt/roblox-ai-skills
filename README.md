@@ -29,12 +29,20 @@ Pick an idea that can work, build it, launch it with real analytics, and keep yo
 ## Quick start
 
 1. Install [Claude Code](https://claude.com/claude-code) and Roblox Studio.
-2. Download this repo (**Code > Download ZIP**) and unzip it anywhere.
-3. Run the installer:
+2. Install all 18 skills with one command (needs [Node.js](https://nodejs.org)):
+
+   ```
+   npx skills add SyphoDev-yt/roblox-ai-skills -g --skill "*" --agent claude-code -y
+   ```
+
+   Drop `--agent claude-code` to choose other agents (Codex, Cursor, Gemini CLI and more).
+
+   **Or use the installer**, which also adds the seven helper agents that `roblox-build-orchestrator`
+   runs in parallel. Download this repo (**Code > Download ZIP**), unzip it anywhere, then:
    - **Windows:** right-click `install.ps1` > **Run with PowerShell**
    - **macOS / Linux:** `bash install.sh`
    - Or copy `skills/*` into `~/.claude/skills/` and `agents/*` into `~/.claude/agents/` yourself.
-4. Restart Claude Code and type:
+3. Restart Claude Code and type:
 
    ```
    /roblox-skills-setup
