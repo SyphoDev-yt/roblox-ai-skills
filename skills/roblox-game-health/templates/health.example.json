@@ -1,0 +1,18 @@
+{
+  "_doc": "Copy to <game>/design/health.json and edit. With roblox-liveops, universe_id, player_store, onboarding_steps and funnels come from design/liveops.json and can be left out here. Field paths: 'a.b.c'; 'x[]' walks every item of x; '|' joins paths. agg: value (default), sum, max, min, count, keys.",
+  "universe_id": 0,
+  "player_store": "PlayerData_v1",
+  "feedback_store": "Feedback_v1",
+  "onboarding_steps": ["Join", "FirstAction", "FirstPayout", "FirstUpgrade"],
+  "ledger_path": "liveops",
+  "economy": [
+    {"name": "Coins", "path": "currencies.Coins"}
+  ],
+  "progress": [
+    {"name": "Level", "path": "level"},
+    {"name": "Items owned", "path": "inventory", "agg": "keys"}
+  ],
+  "purchases": {"path": "purchases[]", "agg": "count"},
+  "cohorts": [],
+  "exclude_users": []
+}

@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 """Report what is actually available before a build starts.
 
-Every row is a live check, never a remembered fact. A stale belief once persisted for six
+Every row is a live check, never a remembered fact. A note once claimed for six
 days that no Open Cloud key existed; the key was there. A build that starts on a
 stale belief loses the time at the stage that needed it, which is the worst
 possible place to find out.
-
-Anything reported missing is machine-specific: record where it lives in LOCAL.md
-(copy LOCAL.template.md) or run the roblox-skills-setup skill.
 
 REQUIRED rows block the build. OPTIONAL rows only close off one stage, and the
 report says which.
@@ -27,23 +24,24 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# The skills folder: ROBLOX_SKILLS_DIR if set, else the folder this skill lives
-# in, else the standard Claude Code location.
-SKILLS = Path(os.environ.get("ROBLOX_SKILLS_DIR") or Path(__file__).resolve().parent.parent.parent)
-if not (SKILLS / "create-roblox-game").exists():
-    SKILLS = Path.home() / ".claude" / "skills"
+SKILLS = Path.home() / ".claude" / "skills"
 
 # name, required, what it unblocks
 STAGE_SKILLS = [
-    ("roblox-code", True, "code stage: scaffold + the four gates"),
-    ("roblox-map", True, "map stage: geometry and the reachability prover"),
+    ("roblox-code", True, "code stage: scaffold + the check.py gates"),
+    ("roblox-map", True, "map stage: blockout, prover and contract check"),
     ("roblox-sfx", True, "sfx stage: Creator Store audio by id"),
     ("roblox-ui", True, "ui stage: HUD, menus, icons"),
-    ("roblox-3d-model", False, "mesh stage: props, animals, weapons"),
-    ("roblox-animation", False, "animation stage"),
-    ("roblox-vfx", False, "vfx stage: particles"),
-    ("roblox-texture-gen", False, "colour for meshes (the 3d skill's own texturing is broken)"),
+    ("roblox-market-research", False, "section 1: deep scan and life-cycle stage"),
+    ("game-feasibility", False, "section 1: feasibility scorecard"),
+    ("roblox-3d-model", False, "mesh stage: route by shape class, paint, upload, install"),
+    ("roblox-animation", False, "animation stage, plus uploading clips before publish"),
+    ("roblox-vfx", False, "vfx stage: own meshes, textures and Studio kits (needs node, lune, blender)"),
     ("roblox-build-orchestrator", False, "the ledger, stall rule and fan-out decision"),
+    ("roblox-cutscene", False, "optional cutscene stage"),
+    ("roblox-liveops", False, "going public: funnels, pace sim, mailbox, store guard"),
+    ("roblox-game-health", False, "after launch: live analytics and saves"),
+    ("roblox-texture-gen", False, "reskin meshes and parts through the official Studio MCP"),
 ]
 
 
@@ -97,31 +95,15 @@ def check_toolbox() -> tuple[bool, str]:
 
 
 def check_blender() -> tuple[bool, str]:
-    """BLENDER env var, then PATH, then the usual install locations per OS."""
-    env = os.environ.get("BLENDER")
-    if env and Path(env).exists():
-        return True, f"BLENDER={env}"
     if shutil.which("blender"):
         return True, "on PATH"
-    bases = [
-        Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Blender Foundation",
-        Path.home() / "blender",
-        Path("/Applications/Blender.app/Contents/MacOS"),
-        Path("/usr/bin"),
-        Path("/snap/bin"),
-    ]
-    names = ("blender.exe", "blender", "Blender")
-    for base in bases:
-        if not base.is_dir():
-            continue
-        for exe in [base / n for n in names]:
-            if exe.exists():
-                return True, f"{exe} (not on PATH)"
-        for child in sorted(base.iterdir(), reverse=True):
-            for n in names:
-                if (child / n).exists():
+    for base in (Path("C:/Program Files/Blender Foundation"), Path.home() / "blender"):
+        if base.is_dir():
+            for child in sorted(base.iterdir(), reverse=True):
+                exe = child / "blender.exe"
+                if exe.exists():
                     return True, f"{child.name} (not on PATH)"
-    return False, "not found - set the BLENDER env var or add it to LOCAL.md"
+    return False, "not found"
 
 
 def check_place_saved() -> tuple[bool, str]:
@@ -163,11 +145,13 @@ def main() -> int:
     rows.append(("tools", "python", ok, True, detail))
     ok, detail = check_cmd("rojo", ["--version"])
     rows.append(("tools", "rojo", ok, True, detail))
-    for tool in ("wally", "selene", "stylua", "lune"):
+    for tool in ("wally", "selene", "stylua", "lune", "luau-lsp"):  # luau-lsp: roblox-code type gate
         ok, detail = check_cmd(tool, ["--version"])
         rows.append(("tools", tool, ok, True, detail))
     ok, detail = check_cmd("git", ["--version"])
     rows.append(("tools", "git", ok, False, detail))
+    ok, detail = check_cmd("node", ["--version"])
+    rows.append(("tools", "node", ok, False, detail + " - vfx stage (sim/studio_kit.js, phys_audit.js)"))
     ok, detail = check_blender()
     rows.append(("tools", "blender", ok, False, detail + " - mesh, animation and render stages"))
 
@@ -217,12 +201,6 @@ def main() -> int:
     print("  - EXACTLY ONE MCP server connected, never two")
     print("  - a universe and place minted by hand, if this run intends to publish")
     print("    (the Universes API cannot create one, and an unsaved place is placeId 0)")
-    local = Path(__file__).resolve().parent.parent / "LOCAL.md"
-    if not local.exists() or blocking or optional:
-        print("\nsetup: your paths and tool locations live in LOCAL.md in the create-roblox-game")
-        print("  folder" + ("" if local.exists() else " (it does not exist yet)")
-              + ". Copy LOCAL.template.md to LOCAL.md and fill it in, or run the")
-        print("  roblox-skills-setup skill, then re-run this check.")
     return 1 if blocking else 0
 
 

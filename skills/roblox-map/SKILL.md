@@ -243,6 +243,13 @@ Class budgets: grass 120, rock 300, building 800, palm 1200, cliff 1500, tree
 biome. A placed mesh with no measured triangle count is UNVERIFIABLE, never
 PASS. Raise a budget per map in `"budget"`, with a reason.
 
+P21 is a headless count. Before publishing, measure the installed map in the
+engine as well (the MicroProfiler and the Developer Console's memory view), and
+**test the widest camera at QualityLevel 3**, which is what a phone runs: low
+graphics stops drawing about 300 studs out, so a 340-stud camera zoom showed
+bare ground on one map and its cap had to drop to 210. A single mesh that spans
+the whole map gets `RenderFidelity = Precise`.
+
 ---
 
 ## GROUND IS TERRAIN. IT IS PROVEN ORGANIC, NOT PROMISED.
@@ -356,6 +363,21 @@ smallest playable placeholder for a game's `layout` block (plots on a ring, or a
 tower-defense trail with `start` and `goal` markers): plain anchored Parts,
 deliberately ugly, written as an `.rbxmx` under the Rojo-synced folder so the
 core loop can be PLAYED before any art exists. A placeholder must be visibly one.
+`scripts/blockout_islands.py --map design/map.json --out src/workspace/Map.rbxmx
+--manifest work/map/blockout_manifest.json` is the third shape: a shared plaza
+and N rectangular player plots on a ring, each turned to face the plaza, each
+with the same named anchors (`layout.plaza_radius`, `plots`, `plot_size`,
+`ring_radius`, `floorY`). It exits 1, writing nothing, if two plots overlap or a
+plot reaches into the plaza; `--selftest` plants those defects and fails unless
+every one is caught. Run `rojo build` after any emitter: it is the only thing
+that parses the XML. Set `floorY` above 0 (y=0 is the editor grid, below).
+
+**Blockout labels ship disabled.** The emitters label parts with `BlockoutLabel`
+BillboardGuis that default to `Enabled = true`. They are for greybox review only:
+one map shipped 198 of them floating in the world. The last step of any
+dressing pass is to sweep `workspace`, set every `BlockoutLabel.Enabled = false`
+and count the enabled ones left (must be 0). Any label added later comes back
+enabled, so sweep again after each pass.
 
 **Screenshots for a human:** `capture_receiver.py` + `luau/capture_views.lua`.
 When you are away from the PC (remote control), the MCP capture only reaches the
@@ -432,6 +454,13 @@ that was already correct. **And beware bucketing by proximity.** Classifying
 segments into sides with `math.abs(c.Z + 226) < 40` puts the corner segments of
 the east side into the north bucket, which makes one side look short and another
 look long. If a per-side statistic looks lopsided, suspect the classifier first.
+
+**A fix script moves ONE asset, never its container.** "The child of a top
+folder" is one prop in one zone and a 256-stud chunk of hundreds of props in
+another, and a ground fix written that way moved whole chunks. Resolve bottom up
+(the mesh, then its own Model only if it is small), dry-run a descendant count
+first, and move removals to a tagged `ServerStorage` folder instead of
+`Destroy`, so a wrong fix can be undone.
 
 ---
 
@@ -601,6 +630,21 @@ What the builder depends on, all measured:
 | Parts named `asset__role` (`cottage__stone_light`) | the theme colours each part by role on arrival. Match the role with `"__([%a_]+)"` - `%a+` stops at the underscore, the palette lookup misses SILENTLY and the mesh keeps default grey (that shipped 361 grey parts) |
 | **Roblox names an imported MeshPart after the glTF MESH DATA, not the object** | set `obj.data.name = obj.name` before export, or every part arrives as `Cube.114` and no role resolves |
 | Upload as `Model`, never `Mesh`; textures as `Image`, never `Decal` | both wrong choices succeed and come back Approved, and only one of each works |
+
+**EVERY SOLID IS A CLOSED SHELL.** Roblox renders single-sided, so any boundary
+edge on a solid is a window through the world: "transparent bits" in the
+scenery and roof sides that are not filled in. The usual sources, all found on
+real maps: a rock or cliff whose hidden back was deleted to save triangles (a
+hole the moment it stands proud or is seen from below), faces moved onto a moss
+or snow overlay object instead of copied (the stone is open underneath), a
+gable infill that spans the wall but not the roof overhang, tubes (trunks,
+pipes, columns) with open ends, and sliced domes. Check every exported solid in
+Blender for boundary and non-manifold edges and fail the export if it has any;
+only alpha cards (foliage) and thin overlays lying on a closed solid may be open
+sheets. An open terrain or land SHEET is fine only if every face points UP:
+per-patch normal recalculation can turn patches face-down, so the land vanishes
+from above while Blender's Cycles, which draws both sides, still renders it.
+Flip any face with normal.z < 0 before export; a render does not prove it.
 
 **NEVER TYPE AN ASSET BOUND.** A bounds table carried a comment saying the
 numbers were "measured from the generated glbs". They were not - they were typed
@@ -862,7 +906,11 @@ code into a tool call, stop and put it in the file first.
 **What this skill takes from the common "building maps" convention:** a folder
 hierarchy, not a flat Model (`Terrain/Structures/Landmarks/Props/Spawns` under
 one root, with an `Origin` part at (0,0,0) as PrimaryPart), and verification of
-the PLACE, not just the spec. Deliberately not adopted: "all structures must
+the PLACE, not just the spec. **A person must be able to click any object and
+edit it:** one Model per object holding its own parts (and its own collision
+and lights), Folders only above objects (a click selects the OUTERMOST Model, so
+a chunk Model selects the whole chunk), never one global collision folder,
+readable names and a bottom-centre pivot. Check it with real clicks. Deliberately not adopted: "all structures must
 connect to the ground plane" (a sky map is the counter-example, and a common
 genre), and the stateful chunked build-in-Studio process (the spec file IS the
 state, so Studio is written once from a description that can be re-emitted).
@@ -896,7 +944,7 @@ state, so Studio is written once from a description that can be re-emitted).
 | `scripts/plan.py`, `preview.py` | the annotated plan PNG; a quick 3D look |
 | `scripts/terrain.py` | heightfield, materials, caves, preview |
 | `scripts/emit.py`, `serve_map.py`, `build_map.py` | Luau / rbxmx emitters, the HTTP server for Studio, the runbook |
-| `scripts/blockout.py` | a playable placeholder from a game's `layout` block |
+| `scripts/blockout.py`, `blockout_islands.py` | playable placeholders from a game's `layout` block (plot ring or trail; plaza + player plots) |
 | `scripts/theme.py`, `lighting.py` | palettes from reference images; lighting presets |
 | `scripts/capture_receiver.py` | receives screenshots from `luau/capture_views.lua` |
 | `scripts/verify_map.py` | prover self-test (11 sabotages) |

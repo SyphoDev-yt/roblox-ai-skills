@@ -1,0 +1,1024 @@
+{
+ "name": "SettingsPage",
+ "theme": "theme.json",
+ "resolution": [
+  1280,
+  720
+ ],
+ "kind": "page",
+ "children": [
+  {
+   "type": "frame",
+   "name": "Scrim",
+   "colour": "#000000",
+   "alpha": 0.5,
+   "outline": false,
+   "size": [
+    1,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "type": "panel",
+   "name": "Window",
+   "colour": "panel",
+   "modal": true,
+   "size": [
+    0,
+    1200,
+    0,
+    580
+   ],
+   "pos": [
+    0.5,
+    0,
+    0.5,
+    0
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "corner": 0.06,
+   "children": [
+    {
+     "type": "panel",
+     "name": "Header",
+     "colour": "blue",
+     "size": [
+      1,
+      -24,
+      0,
+      78
+     ],
+     "pos": [
+      0.5,
+      0,
+      0,
+      14
+     ],
+     "anchor": [
+      0.5,
+      0
+     ],
+     "children": [
+      {
+       "type": "label",
+       "text": "SETTINGS",
+       "size": [
+        1,
+        0,
+        1,
+        0
+       ],
+       "textColour": "onDark",
+       "align": "center",
+       "textScale": 0.58,
+       "textStroke": 4
+      }
+     ]
+    },
+    {
+     "type": "frame",
+     "name": "Body",
+     "transparent": true,
+     "size": [
+      1,
+      -52,
+      1,
+      -134
+     ],
+     "pos": [
+      0.5,
+      0,
+      0,
+      118
+     ],
+     "anchor": [
+      0.5,
+      0
+     ],
+     "children": [
+      {
+       "type": "frame",
+       "name": "Column0",
+       "size": [
+        0,
+        560,
+        1,
+        0
+       ],
+       "layout": {
+        "type": "list",
+        "dir": "y",
+        "gap": 26,
+        "align": "start"
+       },
+       "children": [
+        {
+         "type": "panel",
+         "name": "SettingShakeRow",
+         "colour": "panelAlt",
+         "size": [
+          0,
+          560,
+          0,
+          128
+         ],
+         "children": [
+          {
+           "type": "label",
+           "text": "Camera shake",
+           "size": [
+            0,
+            190,
+            0,
+            88
+           ],
+           "textColour": "ink",
+           "align": "left",
+           "textScale": 0.36,
+           "wrap": true,
+           "name": "SettingShakeCaption",
+           "pos": [
+            0,
+            20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            0,
+            0.5
+           ],
+           "textStroke": 0
+          },
+          {
+           "type": "frame",
+           "name": "SettingShakeStepper",
+           "transparent": true,
+           "size": [
+            0,
+            304,
+            0,
+            88
+           ],
+           "pos": [
+            1,
+            -20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            1,
+            0.5
+           ],
+           "children": [
+            {
+             "type": "button",
+             "name": "SettingShakeDown",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "minus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "setting": "SettingShake",
+             "step": -0.25
+            },
+            {
+             "type": "label",
+             "text": "<unbound>",
+             "size": [
+              0,
+              100,
+              0,
+              56
+             ],
+             "textColour": "ink",
+             "align": "center",
+             "textScale": 0.62,
+             "name": "SettingShakeReadout",
+             "samples": [
+              "100%",
+              "0%"
+             ],
+             "readout": "SettingShake",
+             "textStroke": 0,
+             "pos": [
+              0,
+              102,
+              0.5,
+              0
+             ],
+             "anchor": [
+              0,
+              0.5
+             ]
+            },
+            {
+             "type": "button",
+             "name": "SettingShakeUp",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "plus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "pos": [
+              0,
+              215,
+              0,
+              0
+             ],
+             "setting": "SettingShake",
+             "step": 0.25
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "panel",
+         "name": "SettingReducedFlashRow",
+         "colour": "panelAlt",
+         "size": [
+          0,
+          560,
+          0,
+          128
+         ],
+         "children": [
+          {
+           "type": "label",
+           "text": "Reduce flashing",
+           "size": [
+            0,
+            190,
+            0,
+            88
+           ],
+           "textColour": "ink",
+           "align": "left",
+           "textScale": 0.36,
+           "wrap": true,
+           "name": "SettingReducedFlashCaption",
+           "pos": [
+            0,
+            20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            0,
+            0.5
+           ],
+           "textStroke": 0
+          },
+          {
+           "type": "button",
+           "name": "SettingReducedFlashToggle",
+           "colour": "green",
+           "size": [
+            0,
+            150,
+            0,
+            88
+           ],
+           "children": [
+            {
+             "type": "label",
+             "text": "<unbound>",
+             "size": [
+              1,
+              0,
+              1,
+              0
+             ],
+             "textColour": "onDark",
+             "align": "center",
+             "textScale": 0.42,
+             "name": "SettingReducedFlashReadout",
+             "samples": [
+              "ON",
+              "OFF"
+             ],
+             "readout": "SettingReducedFlash",
+             "textStroke": 4
+            }
+           ],
+           "pos": [
+            1,
+            -20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            1,
+            0.5
+           ],
+           "setting": "SettingReducedFlash"
+          }
+         ]
+        },
+        {
+         "type": "panel",
+         "name": "SettingTextScaleRow",
+         "colour": "panelAlt",
+         "size": [
+          0,
+          560,
+          0,
+          128
+         ],
+         "children": [
+          {
+           "type": "label",
+           "text": "Text size",
+           "size": [
+            0,
+            190,
+            0,
+            88
+           ],
+           "textColour": "ink",
+           "align": "left",
+           "textScale": 0.36,
+           "wrap": true,
+           "name": "SettingTextScaleCaption",
+           "pos": [
+            0,
+            20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            0,
+            0.5
+           ],
+           "textStroke": 0
+          },
+          {
+           "type": "frame",
+           "name": "SettingTextScaleStepper",
+           "transparent": true,
+           "size": [
+            0,
+            304,
+            0,
+            88
+           ],
+           "pos": [
+            1,
+            -20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            1,
+            0.5
+           ],
+           "children": [
+            {
+             "type": "button",
+             "name": "SettingTextScaleDown",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "minus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "setting": "SettingTextScale",
+             "step": -0.15
+            },
+            {
+             "type": "label",
+             "text": "<unbound>",
+             "size": [
+              0,
+              100,
+              0,
+              56
+             ],
+             "textColour": "ink",
+             "align": "center",
+             "textScale": 0.62,
+             "name": "SettingTextScaleReadout",
+             "samples": [
+              "130%",
+              "100%"
+             ],
+             "readout": "SettingTextScale",
+             "textStroke": 0,
+             "pos": [
+              0,
+              102,
+              0.5,
+              0
+             ],
+             "anchor": [
+              0,
+              0.5
+             ]
+            },
+            {
+             "type": "button",
+             "name": "SettingTextScaleUp",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "plus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "pos": [
+              0,
+              215,
+              0,
+              0
+             ],
+             "setting": "SettingTextScale",
+             "step": 0.15
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "transparent": true
+      },
+      {
+       "type": "frame",
+       "name": "Column1",
+       "size": [
+        0,
+        560,
+        1,
+        0
+       ],
+       "layout": {
+        "type": "list",
+        "dir": "y",
+        "gap": 26,
+        "align": "start"
+       },
+       "children": [
+        {
+         "type": "panel",
+         "name": "SettingMusicRow",
+         "colour": "panelAlt",
+         "size": [
+          0,
+          560,
+          0,
+          128
+         ],
+         "children": [
+          {
+           "type": "label",
+           "text": "Music",
+           "size": [
+            0,
+            190,
+            0,
+            88
+           ],
+           "textColour": "ink",
+           "align": "left",
+           "textScale": 0.36,
+           "wrap": true,
+           "name": "SettingMusicCaption",
+           "pos": [
+            0,
+            20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            0,
+            0.5
+           ],
+           "textStroke": 0
+          },
+          {
+           "type": "frame",
+           "name": "SettingMusicStepper",
+           "transparent": true,
+           "size": [
+            0,
+            304,
+            0,
+            88
+           ],
+           "pos": [
+            1,
+            -20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            1,
+            0.5
+           ],
+           "children": [
+            {
+             "type": "button",
+             "name": "SettingMusicDown",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "minus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "setting": "SettingMusic",
+             "step": -0.1
+            },
+            {
+             "type": "label",
+             "text": "<unbound>",
+             "size": [
+              0,
+              100,
+              0,
+              56
+             ],
+             "textColour": "ink",
+             "align": "center",
+             "textScale": 0.62,
+             "name": "SettingMusicReadout",
+             "samples": [
+              "100%",
+              "0%"
+             ],
+             "readout": "SettingMusic",
+             "textStroke": 0,
+             "pos": [
+              0,
+              102,
+              0.5,
+              0
+             ],
+             "anchor": [
+              0,
+              0.5
+             ]
+            },
+            {
+             "type": "button",
+             "name": "SettingMusicUp",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "plus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "pos": [
+              0,
+              215,
+              0,
+              0
+             ],
+             "setting": "SettingMusic",
+             "step": 0.1
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "panel",
+         "name": "SettingSFXRow",
+         "colour": "panelAlt",
+         "size": [
+          0,
+          560,
+          0,
+          128
+         ],
+         "children": [
+          {
+           "type": "label",
+           "text": "Sound effects",
+           "size": [
+            0,
+            190,
+            0,
+            88
+           ],
+           "textColour": "ink",
+           "align": "left",
+           "textScale": 0.36,
+           "wrap": true,
+           "name": "SettingSFXCaption",
+           "pos": [
+            0,
+            20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            0,
+            0.5
+           ],
+           "textStroke": 0
+          },
+          {
+           "type": "frame",
+           "name": "SettingSFXStepper",
+           "transparent": true,
+           "size": [
+            0,
+            304,
+            0,
+            88
+           ],
+           "pos": [
+            1,
+            -20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            1,
+            0.5
+           ],
+           "children": [
+            {
+             "type": "button",
+             "name": "SettingSFXDown",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "minus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "setting": "SettingSFX",
+             "step": -0.1
+            },
+            {
+             "type": "label",
+             "text": "<unbound>",
+             "size": [
+              0,
+              100,
+              0,
+              56
+             ],
+             "textColour": "ink",
+             "align": "center",
+             "textScale": 0.62,
+             "name": "SettingSFXReadout",
+             "samples": [
+              "100%",
+              "0%"
+             ],
+             "readout": "SettingSFX",
+             "textStroke": 0,
+             "pos": [
+              0,
+              102,
+              0.5,
+              0
+             ],
+             "anchor": [
+              0,
+              0.5
+             ]
+            },
+            {
+             "type": "button",
+             "name": "SettingSFXUp",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "plus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "pos": [
+              0,
+              215,
+              0,
+              0
+             ],
+             "setting": "SettingSFX",
+             "step": 0.1
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "panel",
+         "name": "SettingUIRow",
+         "colour": "panelAlt",
+         "size": [
+          0,
+          560,
+          0,
+          128
+         ],
+         "children": [
+          {
+           "type": "label",
+           "text": "Menu sounds",
+           "size": [
+            0,
+            190,
+            0,
+            88
+           ],
+           "textColour": "ink",
+           "align": "left",
+           "textScale": 0.36,
+           "wrap": true,
+           "name": "SettingUICaption",
+           "pos": [
+            0,
+            20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            0,
+            0.5
+           ],
+           "textStroke": 0
+          },
+          {
+           "type": "frame",
+           "name": "SettingUIStepper",
+           "transparent": true,
+           "size": [
+            0,
+            304,
+            0,
+            88
+           ],
+           "pos": [
+            1,
+            -20,
+            0.5,
+            0
+           ],
+           "anchor": [
+            1,
+            0.5
+           ],
+           "children": [
+            {
+             "type": "button",
+             "name": "SettingUIDown",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "minus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "setting": "SettingUI",
+             "step": -0.1
+            },
+            {
+             "type": "label",
+             "text": "<unbound>",
+             "size": [
+              0,
+              100,
+              0,
+              56
+             ],
+             "textColour": "ink",
+             "align": "center",
+             "textScale": 0.62,
+             "name": "SettingUIReadout",
+             "samples": [
+              "100%",
+              "0%"
+             ],
+             "readout": "SettingUI",
+             "textStroke": 0,
+             "pos": [
+              0,
+              102,
+              0.5,
+              0
+             ],
+             "anchor": [
+              0,
+              0.5
+             ]
+            },
+            {
+             "type": "button",
+             "name": "SettingUIUp",
+             "colour": "blue",
+             "size": [
+              0,
+              88,
+              0,
+              88
+             ],
+             "children": [
+              {
+               "type": "icon",
+               "icon": "plus",
+               "size": [
+                1,
+                0,
+                1,
+                0
+               ]
+              }
+             ],
+             "padding": 18,
+             "pos": [
+              0,
+              215,
+              0,
+              0
+             ],
+             "setting": "SettingUI",
+             "step": 0.1
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "transparent": true
+      }
+     ],
+     "layout": {
+      "type": "list",
+      "dir": "x",
+      "gap": 24,
+      "align": "start"
+     }
+    },
+    {
+     "type": "button",
+     "name": "Close",
+     "colour": "red",
+     "size": [
+      0,
+      88,
+      0,
+      88
+     ],
+     "children": [
+      {
+       "type": "icon",
+       "icon": "close",
+       "size": [
+        1,
+        0,
+        1,
+        0
+       ]
+      }
+     ],
+     "pos": [
+      1,
+      2,
+      0,
+      -10
+     ],
+     "anchor": [
+      1,
+      0
+     ],
+     "padding": 16,
+     "z": 3,
+     "overhang": true,
+     "closes": true
+    }
+   ]
+  }
+ ],
+ "pseudoLoc": true
+}

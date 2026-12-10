@@ -303,6 +303,25 @@ def p6_overlap(m, tol=0.01, joint=1.0):
         for j in range(i + 1, len(bs)):
             if is_decor(bs[i]) or is_decor(bs[j]):
                 continue
+            # AN INVISIBLE BARRIER IS MEANT TO OVERLAP WHAT IT SEALS. SKILL.md's boundary rule
+            # is "one box per side, overlapping at the corners", and a zone wall must run INTO
+            # the side wall or its end is a gap. One map failed P6 on 26 such
+            # junctions, every one an invisible collision volume nobody can see. Scoped to a pair
+            # where one box is a declared, invisible barrier; visible geometry is still judged.
+            if any(b.meta.get("barrier") and not b.visible for b in (bs[i], bs[j])):
+                continue
+            # GROUND SLABS STACKED INTO EACH OTHER ARE ONE FLOOR: a 160-stud hub slab sits 0.1 studs proud of four 230-stud grove slabs,
+            # all 4 studs thick, so their volumes overlap by 3.9 while the walking surface steps
+            # 0.1. What a player meets is the TOP, so two ground/spawn surfaces whose tops are
+            # within the 1-stud joint are a joint, however deep the slabs below them run.
+            gr = ("ground", "spawn_pad")
+            if all(any(rr in b.roles for rr in gr) for b in (bs[i], bs[j])):
+                ta = bs[i].centre[1] + bs[i].size[1] / 2
+                tb = bs[j].centre[1] + bs[j].size[1] / 2
+                if abs(ta - tb) <= joint and boxes_overlap(bs[i], bs[j], tol):
+                    joints.append(f"{bs[i].name} and {bs[j].name}: ground surfaces joined "
+                                  f"(tops {ta:.2f} / {tb:.2f})")
+                    continue
             if boxes_overlap(bs[i], bs[j], tol):
                 d = penetration_depth(bs[i], bs[j])
                 line = f"{bs[i].name} and {bs[j].name} overlap by {d:.2f} studs"
@@ -391,9 +410,66 @@ def p8_symmetry(m, tol=0.05):
                         for b in members)
         gaps = [(angles[(i + 1) % len(angles)] - angles[i]) % 360.0
                 for i in range(len(angles))]
+        # A CLUSTER FAR FROM THE ORIGIN IS NOT A RING ABOUT IT (a region built at
+        # z = 600): four spawns in a straight 42-stud column sat 580-622 studs out, inside the loose 15%
+        # radius tolerance, and failed as "an uneven ring" spanning 0.3 degrees. A ring about the origin
+        # subtends a real arc; members spanning under 45 degrees are a group seen from afar.
+        if 360.0 - max(gaps) < 45.0:
+            continue
         want = 360.0 / len(angles)
         bad_angle = max(abs(g - want) for g in gaps) > 1.0
         bad_radius = spread > tol
+        # A RING OF GROUPS IS STILL A RING: six shop plots each holding four
+        # congruent counter pads are 24 parts whose gaps run [5, 5, 5, 45] x 6 at four radii - exactly
+        # 6-fold symmetric, and failed as "uneven" because the test wanted 24 equal 15-degree steps.
+        # If rotating the whole set by 360/k (k >= 3, k divides n) maps every part onto another within
+        # 1 degree and `tol` studs of radius, the set is a k-fold ring of groups and it passes.
+        fold = 0
+        if bad_angle or bad_radius:
+            pts = [(math.degrees(math.atan2(b.centre[2], b.centre[0])) % 360.0,
+                    math.hypot(b.centre[0], b.centre[2])) for b in members]
+            n = len(pts)
+            for k in range(n, 2, -1):
+                if n % k:
+                    continue
+                step = 360.0 / k
+                if all(any(abs(((a + step) - a2 + 180.0) % 360.0 - 180.0) <= 1.0 and abs(r - r2) <= tol
+                           for a2, r2 in pts) for a, r in pts):
+                    fold = k
+                    break
+        if fold:
+            rows.append(f"{names}: {fold}-fold symmetric ring of {len(angles) // fold}-part groups "
+                        f"near radius {mean_r:.1f}")
+            continue
+        # THE SAME LAYOUT IN EVERY OCCUPIED SECTOR: a city of six 60-degree
+        # districts where only four have houses. Each house row is an exact rotated copy of the others,
+        # but no single rotation maps the set onto itself because two sectors are empty. If folding every
+        # part into one 360/k sector gives m distinct positions, each hit by the same number s >= 2 of
+        # parts, the parts are one layout repeated in s of k sectors - placed by rule, not by hand.
+        if bad_angle or bad_radius:
+            pts = [(math.degrees(math.atan2(b.centre[2], b.centre[0])) % 360.0,
+                    math.hypot(b.centre[0], b.centre[2])) for b in members]
+            n = len(pts)
+            for k in range(12, 2, -1):
+                step = 360.0 / k
+                reps = []   # [(canonical angle, radius, count)]
+                for a, r in pts:
+                    c = a % step
+                    for i, (c2, r2, cnt) in enumerate(reps):
+                        dc = abs(c - c2)
+                        if min(dc, step - dc) <= 1.0 and abs(r - r2) <= tol:
+                            reps[i] = (c2, r2, cnt + 1)
+                            break
+                    else:
+                        reps.append((c, r, 1))
+                counts = {cnt for _, _, cnt in reps}
+                if len(counts) == 1 and next(iter(counts)) >= 2 and len(reps) < n:
+                    fold = k
+                    break
+            if fold:
+                rows.append(f"{names}: one {n // next(iter(counts))}-part layout repeated in "
+                            f"{next(iter(counts))} of {fold} sectors near radius {mean_r:.1f}")
+                continue
         if bad_angle or bad_radius:
             why = []
             if bad_angle:

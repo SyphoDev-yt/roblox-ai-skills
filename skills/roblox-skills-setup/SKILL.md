@@ -57,6 +57,22 @@ order for someone new:
 5. **Permanent uploads** (optional): a free Roblox Open Cloud API key with
    asset upload permission, in `ROBLOX_API_KEY`, and your `ROBLOX_USER_ID`.
    Without it, assets still work inside a Studio session.
+6. **Cutscenes** (`roblox-cutscene`): Python plus Studio. It plays effects you
+   build with `roblox-vfx` and sounds from `roblox-sfx`.
+7. **Ideas and market research** (`roblox-game-ideas`, `game-feasibility`,
+   `roblox-market-research`): Python and an internet connection. They read
+   Roblox's public APIs, so no key is needed.
+8. **Launch and live stats** (`roblox-liveops`, `roblox-game-health`): liveops
+   works inside your game project. game-health reads YOUR game's analytics, so
+   it needs your game's universe id and an Open Cloud key with analytics read
+   access for that game, in an environment variable (its `LOCAL.template.md`
+   names it). Only ever your own game.
+9. **Memory** (`obsidian-brain`): nothing to install. Copy its
+   `starter-vault/` folder where you want your vault (a synced folder works
+   well), put that path in its `LOCAL.md`, and add the lines from its
+   `references/claude-md-snippet.md` to the user's `~/.claude/CLAUDE.md` so
+   every session loads and saves memory (show them the lines and ask first).
+   Obsidian (obsidian.md) is optional, for browsing the vault yourself.
 
 ## Step 2: environment variables (the user does this)
 
@@ -117,6 +133,8 @@ Run what the user set up, and report pass/fail honestly:
   should report 0 failures.
 - Studio: with Studio open, ask for `get_studio_state` through the MCP.
 - Blender: `blender --version` from the path in `LOCAL.md`.
+- Memory: ask Claude to run `/obsidian-brain load`. It should read the starter
+  vault's `Current State.md` and say it is empty, with no errors.
 
 Then tell the user the front door: `/create-roblox-game` with the kind of game
 they want to make, or any single skill by name.

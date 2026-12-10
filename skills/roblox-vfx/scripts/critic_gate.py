@@ -4,7 +4,7 @@
 
 Checks the effect against its own BRIEF (the "brief" block the builder
 writes), the corpus skeleton for its category (references/corpus/STATS.json)
-and the rules that held across every style family (references/styles/STYLES.md).
+and the rules that held across every style family (references/DESIGN.md).
 --metrics takes app.strip() metrics (list of {t, luma, sat, hot}) sampled
 densely over the effect, for the timing checks that need pixels.
 

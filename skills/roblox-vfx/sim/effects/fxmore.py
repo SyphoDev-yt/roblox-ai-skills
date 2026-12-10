@@ -1,4 +1,4 @@
-"""More effect blocks for the 20-move batch (build_moves2.py, build_moves3.py):
+"""More effect blocks for magic and fighting moves (your own build_*.py builders):
 magic circles that spin, glyph drift, trails, solid props (swords, books),
 a stand-in enemy that can be knocked back, travelling projectiles.
 """

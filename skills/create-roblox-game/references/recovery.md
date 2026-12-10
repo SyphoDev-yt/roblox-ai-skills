@@ -8,6 +8,10 @@ dead connection: diagnosed, repaired and verified with no human input.
 
 ## The rule that governs all screen driving
 
+**The run does not drive the screen at all without the user's yes**: scripted
+routes first, and a click only the user can make is a one-line ask. The rest of
+this section is for when they have said yes.
+
 **Never click a coordinate from a frame you have not just re-taken, and never
 accept a screenshot as proof that something worked.**
 
@@ -85,9 +89,9 @@ Known from this project's own history:
 The build stamp in the boot scripts exists for exactly this. If that exact line
 is not in Output, Studio is not running the code on disk.
 
-**Not yet driven by computer-use.** The MCP recovery is proven; the Rojo connect
-click path is not, because it needs a live `rojo serve` and a project to sync.
-Rehearse it on a practice run rather than discovering it mid-build.
+**Rojo Connect is the user's click.** Never drive it with computer use or UI
+Automation: ask them in one line, or push without it (`execute_luau` source pushes,
+`scripts/push_sources.py`, or the Open Cloud private Model route).
 
 ---
 
@@ -110,6 +114,15 @@ properly"). A modal blocks everything, so an unattended run has to handle it.
 6. Log it in the ledger as a stall, not an intervention - no human touched it.
 
 ### The prerequisite: save the place, and know which save
+
+**Usually the game lives in a Roblox cloud place** (the user creates it, or the open
+Studio place named for the game is it). Save it to Roblox with the MCP `save_place` (or
+ask the user for File > Save to Roblox) and confirm with Open Cloud `updateTime`
+(`mcp.md` 5b). Never File > Download a Copy and never work from a local `.rbxl` copy of a
+cloud place (two copies drift, and reopening loses unsaved work). An
+unsaved session reverts to the last published version when Studio closes, so check the
+last install is still there at session start. The local-file notes below apply only to
+a brand-new `Place1` before any cloud place exists.
 
 Measured 2026-08-30, all three of these the hard way:
 
@@ -135,7 +148,7 @@ than one Studio window is open. It is a required row in `preflight.py`.
 **Save before the run starts and re-save at every stage boundary.** An unsaved
 `Place1` at `placeId 0` cannot be reopened after a crash and everything in it is
 gone. On 2026-08-30 that cost a test sound bank, regenerable in thirty seconds;
-at hour six of a long build it costs the build.
+at hour six of a build it costs the build.
 
 ---
 
@@ -148,5 +161,5 @@ touchpoints sit outside it:
   API cannot create one.
 - **Publishing and inviting players**, at the end.
 
-Both are free interventions under the pipeline's rules, and both happen when
-you are at the machine anyway.
+Both are free interventions under the ledger's rules, and both happen when the
+user is at the machine anyway.

@@ -1,0 +1,40 @@
+{
+  "_about": "Rating bands for Roblox experience health. Source: references/ANALYTICS_BENCHMARKS.md (researched 2026-10-21). poor < ok <= good <= great; 'bands' = [ok_from, good_from, great_from] for higher-is-better. GA = GameAnalytics Roblox Benchmark Report (survivor sample: games that reached 1M MAU). 'strength' says how much to trust the cut points. Once the game has 100+ DAU, Roblox's own Benchmarks band (Creator Hub > Analytics) beats every row here.",
+  "metrics": {
+    "D1": {"label": "Day-1 retention", "unit": "pct", "bands": [0.08, 0.12, 0.18], "min_n": 150, "n_of": "new users in the pooled cohorts", "weight": 3,
+           "strength": "measured (GA 2026 p50 10.3%) + official example band (p50 12.1%, p90 18.7%)"},
+    "D7": {"label": "Day-7 retention", "unit": "pct", "bands": [0.01, 0.02, 0.04], "min_n": 750, "n_of": "new users in the pooled cohorts", "weight": 2,
+           "strength": "measured (GA 2026 p50 1.6%)"},
+    "D30": {"label": "Day-30 retention", "unit": "pct", "bands": [0.003, 0.006, 0.015], "min_n": 750, "n_of": "new users in the pooled cohorts", "weight": 1,
+            "strength": "measured (GA 2026 p50 0.5%)"},
+    "session": {"label": "Average session length", "unit": "min", "bands": [7, 10, 15], "min_n": 100, "n_of": "DAU-days", "weight": 2,
+                "strength": "measured (GA 2026 p50 9.8 min)"},
+    "playtime": {"label": "Playtime per player per day", "unit": "min", "bands": [10, 20, 40], "min_n": 100, "n_of": "DAU-days", "weight": 2,
+                 "strength": "inference from GA sessions/day x length (median ~15 min); RFY counts max 60 min/day"},
+    "cvr": {"label": "Payer conversion (daily % of DAU)", "unit": "pct", "bands": [0.003, 0.01, 0.02], "min_n": 1500, "n_of": "DAU-days", "weight": 1,
+            "strength": "inference cut points; only anchor: 1.29% platform-wide (2022, all spending)"},
+    "arpdau": {"label": "Revenue per daily player (ARPDAU, Robux)", "unit": "robux", "bands": [0.3, 1, 3], "min_n": 20, "n_of": "paying users", "weight": 1,
+               "strength": "inference cut points; one creator anchor (Tizzy ~0.9-2.0)"},
+    "ptr": {"label": "Home play-through rate (RFY PTR)", "unit": "pct", "bands": [0.01, 0.025, 0.04], "min_n": 7, "n_of": "days of RFY data", "weight": 3,
+            "strength": "creator-reported qPTR proxy (3 posts), read as a floor; no credible PTR number exists"},
+    "cpp": {"label": "Ad cost per play (USD / ad credits)", "unit": "usd", "lower_better": true, "bands": [0.02, 0.01, 0.005], "min_n": 100, "n_of": "ad plays", "weight": 0,
+            "strength": "official (Plays objective '< $0.01' per play); Engagement objective costs more by design, so judge it by highly-engaged progress instead"}
+  },
+  "priority": ["ptr", "D1", "playtime", "session", "D7", "D30", "cvr", "arpdau"],
+  "priority_why": "Roblox Home ranks first on PTR + first-play bounce, then playtime/play-days in D1 -> D2-7 -> D8-28 order (official). Retention outranks monetisation (Q2 2026 shareholder letter).",
+  "kids_select": {"target": 250, "window_days": 60, "maintain": 25,
+                  "note": "250 unique plays by highly engaged, age-checked users in a rolling 60 days (official, from 2026-08-19; announced to drop to 100 in November 2026, still 250 in the docs on 2026-11-18 - change target to 100 when Creator Hub shows it). Expedited review skips the bar for a refundable 50,000 Robux. Not in any API: read 'Reach more players' in Creator Hub."},
+  "diagnosis": [
+    {"when": "bounce_high", "cause": "Load time, low-end phone stalls, or a thumbnail/title promising a different game", "fix": "Profile the join on low-RAM phones; make the title, thumbnails and description match the first minute of play; get to the fun fast", "strength": "official"},
+    {"when": "session_low&D1_low", "cause": "An early wall or onboarding friction (Tizzy's minute-10 wall)", "fix": "Run the roblox-liveops tune loop: find the biggest drop in the onboarding funnel and fix that one step, then measure again", "strength": "official + creator-reported"},
+    {"when": "session_low", "cause": "The first core action comes late, or a tutorial gates the fun", "fix": "Fun within 5 minutes; short contextual tips; starter items and currency", "strength": "official"},
+    {"when": "session_ok&D1_low", "cause": "No reason to come back: no visible next goal or progress preview", "fix": "Preview upcoming progress; short, mid and long goals; a daily reason to return (dailies, Grove harvest, events); co-play", "strength": "official"},
+    {"when": "D1_ok&D7_low", "cause": "Progression runs out, runs too fast, or stalls", "fix": "Clear goals, content variety, difficulty balance; check the pace gate for walls after day 1", "strength": "official"},
+    {"when": "D7_ok&D30_low", "cause": "Not enough content depth or social pull", "fix": "Live content, seasonal events, social systems (co-play days are a Home signal)", "strength": "official + inference"},
+    {"when": "ptr_low", "cause": "Icon, thumbnail or title", "fix": "Keep 2+ thumbnails active for personalisation (+8.5% qPTR on average in Roblox testing); accurate title; gameplay video on the page", "strength": "official"},
+    {"when": "cvr_low", "cause": "Shop hard to find, entry price too high, offers not appealing", "fix": "A visible shop, a cheap first purchase, starter packs and new-player bonuses", "strength": "official + creator-reported"},
+    {"when": "cvr_ok&arpdau_low", "cause": "Nothing to buy after the first purchase", "fix": "A price ladder, consumables, seasonal items", "strength": "official"},
+    {"when": "ads_d1_below_organic", "cause": "Ad creative promises a different game, or targeting is off", "fix": "Match the ad thumbnails to the first minute of play", "strength": "inference"},
+    {"when": "hep_flat", "cause": "The game is not holding age-checked spenders (Engagement objective, no progress in 3-5 days)", "fix": "Fix onboarding before spending more on ads (Roblox's own advice); consider switching to Plays", "strength": "official"}
+  ]
+}

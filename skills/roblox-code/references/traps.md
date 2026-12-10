@@ -19,8 +19,109 @@ There is no error, no warning, and nothing in Output.
 grep -rn "FireServer\|FireClient\|FireAllClients\|OnServerEvent\|OnClientEvent" src | grep EventName
 ```
 
-Play mode cannot be reached over MCP, so this must be checked statically. It
-will not be caught by running the game unless a human plays exactly that path.
+Check this statically: it costs nothing, and running the game only catches it
+if someone plays exactly that path. A server validator must also be re-derived
+when the client's value range changes, or the old clamp silently crushes the new
+values (found on an arena shooter, 2026-07-26).
+
+---
+
+## Remotes: create eagerly, and the first listener takes the queue
+
+- **Create every RemoteEvent at server start.** A remote first created inside a
+  gameplay handler does not exist when a client looks for it; the client's
+  `WaitForChild` times out, returns nil and never retries, so the feature is
+  dead for the session with no error. Never put input wiring after a network
+  wait: background the wait with `task.spawn`.
+- **A RemoteEvent fired before any listener is queued and handed to the FIRST
+  handler only.** Three controllers each connecting their own State listener
+  meant the HUD missed the join State. Use one `StateClient` module that
+  connects when first required and replays the latest State to every
+  subscriber, plus a server re-send a few seconds after join (found on a
+  published physics game, 2026-11-03).
+- **A join path that yields needs a guard set BEFORE the yield.** `PlayerAdded`
+  and the start-up `for _, p in GetPlayers()` loop both called `_join` on a
+  size-1 server, both passed the `if self._profiles[player]` check before either
+  set it, and the second save load replaced the first. Set `_joining[player]`
+  first.
+
+---
+
+## Knit starts controllers concurrently; never cache a miss
+
+Every controller's `KnitStart` runs at the same time. A controller that yields in
+its start (`PlayerGui:WaitForChild` per screen) has populated nothing when another
+controller binds to it, and if that lookup caches the miss
+(`cached = find(...) or false`), every label and button stays dead for the session
+while all gates pass (found on an incremental game, 2026-09-18). Give the yielding controller a `Ready()`
+that later controllers wait on before binding, cache hits only and retry misses,
+then PLAY it: no static gate can see this.
+
+---
+
+## A weak table keyed by Instances loses live entries
+
+`__mode = "k"` keyed by Instances drops entries while the Instance still exists,
+because Lua only holds a collectable proxy. A launched game's portal swirls froze
+after under a second (2026-10-21). Use a
+strong table and remove entries on `DescendantRemoving` / `AncestryChanged` or a
+`Parent == nil` check, and re-test after a few seconds, not straight away.
+
+---
+
+## Ragdolls: steer the core, measure the swing
+
+Writing one velocity to every limb each frame holds a ragdoll rigid (limbs swung
+14-21 degrees in a Tornado against 60-64 with core-only steering). Write velocity
+to the core assembly only and let the limbs hang off their sockets, and prove a
+ragdoll by how far each limb swings against the torso, not by motor and socket
+state (measured on a physics game, 2026-11-01).
+
+---
+
+## Playtest measurements that lie
+
+- **An unfocused or minimised Studio can throttle a playtest** (once 2 s of game
+  time in 65 s of wall clock), which looks exactly like a broken loop. Behind
+  other windows it has also run at full speed (2026-11-04). Sample a known
+  interval twice before timing anything. Do not bring Studio to the front
+  yourself (never take over the user's screen); ask, or measure game time against
+  `os.clock`.
+- **A client-written GUI value never replicates to the server.** Reading a label
+  from the server shows the shipped placeholder forever. Probe the client.
+- **Mockup placeholder text must be something live code can never produce**
+  (`--`, `PLACEHOLDER`), so an unwritten label is visibly unwritten.
+- **A label with the right text can still be invisible.** Walk `.Visible` (and
+  `.Enabled` on a ScreenGui) up every parent in play; a hidden parent hides a
+  correct child (gate: `roblox-ui/scripts/verify_shown.py`).
+
+---
+
+## When the user reports a feel bug, record their real input
+
+Do not guess and do not touch their session: connect a passive recorder in the
+Client DataModel through `execute_luau` (connections survive the call; give it an
+id attribute so a newer one stops the old) that logs each press with its distance
+to the target and `processed`, time to the first 12 px of movement, and the
+camera's per-frame step. Read it back later from an attribute. On a physics game
+the player's log found in 36 seconds that presses 2-24 px from a dummy became camera drags
+(2026-11-01). A control that needs the
+player to hold still first is a bug: start the action on the first movement. A
+modal page blocks injected clicks, so check `GetGuiObjectsAtPosition` before
+blaming input. Driving input over MCP: two clicks arrive about 0.36 s apart, and
+input positions start below the topbar (use `ScreenPointToRay` /
+`WorldToScreenPoint`, not the Viewport pair).
+
+---
+
+## Never run an unbounded loop in execute_luau
+
+Plugin Luau has no timeout and the MCP has no interrupt. A find-and-replace loop
+whose replacement contains its own search text ran forever on Studio's main
+thread, every later MCP call timed out, and all unsaved work was stranded
+(2026-11-19). Replace once (or resume
+the search after the inserted text), save the place before any bulk edit, and
+keep every install on disk as a re-runnable script.
 
 ---
 
@@ -50,7 +151,7 @@ print("[Game] Server started - BUILD scaffold-1")
 
 If that exact line is not in Output on Play, Studio is not running the code on
 disk, and no edit can possibly take effect. Change the stamp text whenever you
-need certainty about which build is live. Checking `get_script_source` for a
+need certainty about which build is live. Checking `script_read` for a
 line you just wrote proves the same thing without a playtest.
 
 ---
@@ -119,17 +220,21 @@ the ModuleScript under a new name, or restart the plugin.
 
 ---
 
-## Play mode is uninspectable
+## Play mode is slow and partial to inspect
 
-During a playtest: `capture_screenshot` is edit-mode only, `execute_luau` still
-reports `IsEdit = true, IsRunning = false` and only ever reaches the **edit**
-DataModel, `stop_playtest` is unreliable, and `VirtualInputManager` is
-unavailable from plugin context.
+History: on the third-party MCP server (retired 2026-09-28) play mode really was
+unreachable - screenshots were edit-only and `execute_luau` only reached the edit
+DataModel. On Studio's built-in MCP that is no longer true. Studio's built-in MCP CAN read a running game (measured 2026-10-07): `execute_luau` with `datamodel_type: "Server"` or `"Client"` sees its instances, attributes, HUD text and LogService.
+What is still out of reach is the game's **module state**: its `require` returns
+a separate copy, so `Knit.GetService` errors "not started". The seam is a
+Studio-only `BindableFunction` (or an attribute-driven service) that the game
+creates under `RunService:IsStudio()`; instances are shared, so `execute_luau` on
+the Server DataModel can `:Invoke` it. Calls over about 30 s time out.
+`get_console_output` reads the Output log. Input traps (GUI-inset Y, CoreGui-bound
+keys, prompts only on screen): `create-roblox-game/references/mcp.md` rule 5.
 
-`LogService` via `get_playtest_output` is the only channel back.
-
-*Consequence:* a human must verify anything that only exists at runtime, and
-what they report is real evidence. On a previous build, the single defect that
+*Consequence:* probe what you can, and still have a human verify anything that
+only exists at runtime; what they report is real evidence. On a previous build, the single defect that
 mattered came from a playtest, not from any automated check, because the test
 stage was not a faithful stand-in for a live player character (a whole-model
 `Clone()` returns nil on a non-archivable instance, which a stage dummy never

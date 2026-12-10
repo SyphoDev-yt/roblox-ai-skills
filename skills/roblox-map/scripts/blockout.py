@@ -49,7 +49,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 # Measured from a live Studio session; Roblox serialises Material as an enum int.
-MATERIAL = {"SmoothPlastic": 272, "Plastic": 256, "Grass": 1280, "Ground": 1360, "Slate": 800, "Neon": 288}
+MATERIAL = {"SmoothPlastic": 272, "Plastic": 256, "Grass": 1280, "Ground": 1360, "Slate": 800, "Neon": 288,
+            # a winter blockout needs ice that is
+            # actually slippery (Ice friction) and snow floors, from data, not a hand edit.
+            "Ice": 1536, "Snow": 1328, "Wood": 512, "WoodPlanks": 528, "Brick": 848}
 
 # Deliberately loud, flat and unrealistic. A blockout that looks plausible is a
 # blockout somebody ships.
@@ -231,20 +234,25 @@ def spawn(parent, name: str, pos: tuple[float, float, float], yaw: float = 0.0):
     return item
 
 
-def label(parent, text: str, offset_y: float):
-    """A BillboardGui so a blockout part says what it is from across the map."""
+def label(parent, text: str, offset_y: float, *, always_on_top: bool = True, max_distance: float = 400.0, size_px: tuple[int, int] = (400, 120)):
+    """A BillboardGui so a blockout part says what it is from across the map.
+
+    `always_on_top`/`max_distance`: on a big
+    island the 400-stud, always-on-top default drew every grove's labels over
+    each other in the middle of the screen from anywhere on the map. Keep the
+    defaults for a small arena; pass short and occludable values for a big map."""
     gui = ET.SubElement(parent, "Item", {"class": "BillboardGui", "referent": new_ref()})
     props = sub(gui, "Properties")
     prop_string(props, "Name", "BlockoutLabel")
-    prop_bool(props, "AlwaysOnTop", True)
+    prop_bool(props, "AlwaysOnTop", always_on_top)
     # UDim2 serialises as four scalars.
-    prop_udim2(props, "Size", 0.0, 400, 0.0, 120)
+    prop_udim2(props, "Size", 0.0, size_px[0], 0.0, size_px[1])
     off = sub(props, "Vector3", name="StudsOffset")
     for axis, v in (("X", 0), ("Y", offset_y), ("Z", 0)):
         c = sub(off, axis)
         c.text = repr(float(v))
     sz = sub(props, "float", name="MaxDistance")
-    sz.text = "400"
+    sz.text = repr(float(max_distance))
 
     tl = ET.SubElement(gui, "Item", {"class": "TextLabel", "referent": new_ref()})
     tp = sub(tl, "Properties")

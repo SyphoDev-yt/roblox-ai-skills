@@ -11,6 +11,9 @@ channel as the source.
 Fonts in skills/roblox-ui/references/fonts are Fredoka, under the SIL Open
 Font License 1.1 (https://openfontlicense.org).
 
+Some reference files adapt material from MIT and Apache-2.0 projects. That
+material stays under its own licence; see THIRD_PARTY_NOTICES.txt.
+
 Third-party tools and AI models the skills call (Blender, Rojo, Kaggle,
 Hugging Face models, Roblox services and others) have their own terms. You
 are responsible for following them.

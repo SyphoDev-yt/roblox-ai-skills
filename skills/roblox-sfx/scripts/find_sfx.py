@@ -43,7 +43,7 @@ UA = "Mozilla/5.0 (roblox-sfx skill)"
 STOP = {"a", "an", "the", "of", "and", "sound", "sfx", "audio", "effect", "noise"}
 
 
-def _get(url: str, params: dict, tries: int = 3) -> dict:
+def _get(url: str, params: dict, tries: int = 6) -> dict:
     qs = urllib.parse.urlencode(params)
     full = f"{url}?{qs}"
     last = None
@@ -54,7 +54,10 @@ def _get(url: str, params: dict, tries: int = 3) -> dict:
                 return json.loads(resp.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             last = exc
-            time.sleep(1.5 * (attempt + 1))
+            # 429 after ~50 roles x several phrasings (2026-10-08): back off
+            # hard, the toolbox throttle clears in tens of seconds.
+            throttled = isinstance(exc, urllib.error.HTTPError) and exc.code == 429
+            time.sleep((10.0 if throttled else 1.5) * (attempt + 1))
     raise SystemExit(f"toolbox request failed after {tries} tries: {full}\n  {last}")
 
 
@@ -146,14 +149,59 @@ def score(row: dict, query: str, kind: str | None) -> float:
     return round(s, 3)
 
 
+def name_gate(row: dict, role: dict) -> str | None:
+    """Reject a candidate whose NAME says it is the wrong thing. None = keep.
+
+    DEFECT IT EXISTS FOR (2026-10-08, a live creature game): the three Studio gates only
+    check that a sound loads and is the right LENGTH, so a role "cry_petalwhirl"
+    (a cute creature whistle) was filled by "Pealess Whistle Referee Police",
+    a winter ambience by "city night ambience loop" and autumn music by
+    "O Come All Ye Faithful". The name is the only semantic signal a listing
+    carries, so the spec may gate on it:
+      "name_any":  [..]  at least one substring must appear in name/artist
+      "name_none": [..]  none of these may appear
+    Case-insensitive substrings.
+    """
+    hay = f"{row.get('name', '')} {row.get('artist', '')}".lower()
+    anyw = [w.lower() for w in role.get("name_any", [])]
+    if anyw and not any(w in hay for w in anyw):
+        return "name has none of " + "/".join(anyw)
+    for w in role.get("name_none", []):
+        if w.lower() in hay:
+            return f"name contains '{w}'"
+    return None
+
+
 def candidates_for(role: dict, per_role: int) -> dict:
     query = role["query"]
     kind = role.get("kind", "SoundEffect")
-    ids = search_ids(query, limit=role.get("search", 30))
+    if kind == "any":
+        kind = None  # Roblox stock ambiences list as audioType Unknown
+    # "queries": extra search phrasings, merged. One phrasing often returns
+    # nothing usable in band while a synonym does (owl hoot vs owl call).
+    phrasings = [query] + [q for q in role.get("queries", []) if q != query]
+    ids: list[int] = []
+    for q in phrasings:
+        for i in search_ids(q, limit=role.get("search", 30)):
+            if i not in ids:
+                ids.append(i)
+    # "pin_ids": ids chosen by hand (or by a previous run) that a search does not
+    # surface. They still go through every Studio gate and the name gate; a pin ranks
+    # first (+100) but a pin that fails a gate still loses, never a free pass.
+    pins = [int(x) for x in role.get("pin_ids", [])]
+    for i in pins:
+        if i not in ids:
+            ids.insert(0, i)
     rows = fetch_details(ids)
     for r in rows:
-        r["score"] = score(r, query, kind)
+        r["score"] = max(score(r, q, kind) for q in phrasings) + (100.0 if r["id"] in pins else 0.0)
     rows = [r for r in rows if r["free"]]
+    gated = []
+    for r in rows:
+        why = name_gate(r, role)
+        if why is None:
+            gated.append(r)
+    rows = gated
     rows.sort(key=lambda r: -r["score"])
     return {
         "role": role["name"],
@@ -163,6 +211,13 @@ def candidates_for(role: dict, per_role: int) -> dict:
         "max_len": role.get("max_len", 10.0),
         "volume": role.get("volume", 0.5),
         "looped": bool(role.get("looped", False)),
+        # Base PlaybackSpeed. Lets one stock take serve as a distinct cry when it
+        # is the only cute option (re-pitched, never two roles at 1.0 on one id).
+        "pitch": float(role.get("pitch", 1.0)),
+        # Mix fields ride through to pick.py / emit_bank.py untouched: how many
+        # verified takes to rotate, which SoundGroup, whether it ducks music,
+        # and the pitch wobble. Absent means "use the emitter's default".
+        **{k: role[k] for k in ("takes", "group", "ducks", "vary") if k in role},
         "candidates": rows[:per_role],
     }
 
@@ -214,6 +269,8 @@ def main() -> int:
     spec = json.loads(Path(a.spec).read_text(encoding="utf-8"))
     roles = spec["roles"]
     out = {"spec": str(a.spec), "name": spec.get("name", "sfx"), "roles": []}
+    if "mix" in spec:
+        out["mix"] = spec["mix"]
     for role in roles:
         print(f"searching {role['name']:<22} {role['query']!r} ...", file=sys.stderr)
         out["roles"].append(candidates_for(role, a.per_role))

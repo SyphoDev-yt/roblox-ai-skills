@@ -80,6 +80,12 @@ class Client:
 def studio_id(c: Client, want: str | None) -> str:
     ok, text = c.tool("list_roblox_studios", {})
     studios = json.loads(text).get("studios", []) if ok else []
+    # An EXACT id selects that instance, named or not: the server and each client
+    # of a "Server and Clients" playtest are listed with name None, so the name
+    # filter below could never reach them (2026-10-17, a two-client
+    # test: a background server-side recorder needed the server's id).
+    if want and any(s.get("id") == want for s in studios):
+        return want
     # Bringing Studio to the front (computer-use open_application) briefly
     # registers a SECOND instance with name None (measured 2026-09-28). A nameless
     # entry is never the place you mean when a named one exists.

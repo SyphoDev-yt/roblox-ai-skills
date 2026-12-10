@@ -1,6 +1,6 @@
 """Builder for a cinematic sky-circle detonation, original design, structured
-on the measured KonoSuba "Explosion" skeleton (a frame-by-frame
-teardown of the anime clip: timings and growth curve only). Every visual comes from our own textures
+on the measured explosion skeleton (references/corpus/CATEGORIES.md:
+timings and growth curve only). Every visual comes from our own textures
 (sim/tex) and Blender meshes (sim/mesh); nothing is copied.
 
     python build_explosion.py [--R 90] [--out explosion_crimson.json]
@@ -339,7 +339,7 @@ def build(R=90.0):
 
     return {
         "name": "CrimsonDetonation",
-        "note": f"Original sky-circle detonation (R = {R:.0f} studs) on the measured KonoSuba skeleton: stacked circles, calm wide cut, point -> star -> ring, 1-frame flash, measured growth curve, squash + shock rings, held whiteout, cooling grade, burn, mushroom, embers. All textures and meshes are ours.",
+        "note": f"Original sky-circle detonation (R = {R:.0f} studs) on the measured anime explosion skeleton: stacked circles, calm wide cut, point -> star -> ring, 1-frame flash, measured growth curve, squash + shock rings, held whiteout, cooling grade, burn, mushroom, embers. All textures and meshes are ours.",
         "duration": 14.5,
         "seed": 11,
         "camera": {"pos": [R * 0.35, R * 0.35, R * 2.2], "at": [0, R * 1.75, 0], "fov": 62},

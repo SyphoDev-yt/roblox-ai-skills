@@ -319,8 +319,8 @@ Accelerate in (`"ease": "in"`), decelerate out (`"out"`).
 Real-life mechanics do not tell you what the result should LOOK like on a
 blocky avatar. Real Roblox combat animation is **heavily
 exaggerated** — angles well past human range, big lean, fast snap — and reads off
-the **silhouette**. Push past what looks natural on a human
-before deciding your own is close.
+the **silhouette**. Push past what looks natural on a human before deciding your
+own is close.
 
 ---
 
@@ -514,3 +514,67 @@ y then 0.000. Watch keys at fractional frame times: a round()-based frame range 
 Also: r6_clip's ground solve only looks at FEET; for rolls, flips and get-ups ground on every part's corners.
 A straight forward roll on R6 passes through standing on the 1.25-stud head (torso centre rises ~1.5 studs
 mid-roll); tuck limbs to ~110-128 deg swing and keep the tuck until the last quarter so the shape stays round.
+
+## 44. A custom StarterCharacter's own Animate script is replaced at spawn
+
+Found 2026-12-03 on a custom playable animal (roblox-3d-model `references/playable-character.md`). Its own
+Animate script, with its clip ids, sat in StarterPlayer.StarterCharacter, yet the spawned character played the
+stock R15 clips. Roblox
+replaces it with the default Animate when the character spawns.
+
+Fix: a LocalScript in StarterCharacterScripts that:
+1. waits for the character's Animate;
+2. writes the ids into its StringValue/Animation children (idle Animation1/Animation2 with `Weight` NumberValues,
+   plus walk, run, jump and fall);
+3. stops every playing track, then sets `animate.Enabled` false and back to true, so Animate reloads.
+
+Animate re-rolls the idle variant each time an idle reaches a keyframe named `End`, so name the last key of each
+idle clip `End`. Session-local ids from `KeyframeSequenceProvider:RegisterKeyframeSequence` work in a playtest,
+but upload real Animation assets before publishing.
+
+## 45. Bone.Transform written in RenderStepped never shows: write it in PreSimulation
+
+Measured 2026-12-03 in a playtest (an 8-bone tail). The Animator resets every Bone.Transform after
+RenderStepped, to identity for bones no track drives, so a procedural tail written in RenderStepped stayed
+perfectly still. Written in `RunService.PreSimulation` it moved. A tail or ear needs no keys in the clips; drive it
+from its own script.
+
+## 46. Arms through the body: check every frame against the REAL mesh, not ellipsoids
+
+On a custom animal character, ellipsoid stand-ins for the torso passed clips where the elbow sank into the belly
+and the upper arm crossed the scarf, and both were obvious to the eye at once. The check that caught them:
+- sample spheres down the arm (shoulder to fingertips);
+- test them against a radial profile built per height slice from the body, vest and scarf VERTICES, with a
+  margin of 0.06;
+- test the samples near the shoulder against the scarf's point cloud.
+
+Fix the offending frames by raising abduction and smoothing the curve. On forward-swung arms that lifts the hand
+into the face, so search the arm parameters instead.
+
+## 47. Hands: thumbs forward at the sides, thumbs UP with paws raised
+
+With the hands at the sides the thumbs face forward, not down. Palms facing down read as wrong, and so did paws
+held up in front as the resting pose.
+- Rest the arms relaxed at the sides, slightly bent, thumbs forward.
+- Paws-up in front is an occasional idle variant, with the palms facing each other and the thumbs up.
+- Roll each hand about the forearm per frame so the palm faces the right way, and smooth the roll.
+- Both gloves must be true mirror images with the thumb on the front edge, or no roll can fix the hand.
+
+## 48. Showing a custom rig: edit mode draws gizmos, video_capture has its own clock
+
+- A rig built from AnimationConstraints (the auto-setup's) shows joint and bone gizmos in edit-mode captures.
+  On this skinned rig, deleting the constraints (trap 42's fix for a plain dummy) did not remove them, because
+  the Bones are drawn too. Show the character in a playtest instead: clone the rigs on the
+  CLIENT (the client simulates them), walk them with `Humanoid:MoveTo`, and pick clips from their velocity.
+- `video_capture` stops at 30 s, and its clip started about 4 s BEFORE the call that started it. Log your own
+  timeline marks during the take and cut one loop out with ffmpeg afterwards.
+- `screen_capture` leaves BillboardGuis out of the image.
+
+## 49. After any operator, an animated object's properties hold the FRAME-1 value, not the one you set
+
+Blender flushes evaluated animation back to the original datablock whenever the depsgraph evaluates (any operator,
+a glTF import, `view_layer.update()`). So in a build script, once an object has keys, `ob.scale` / `ob.location` read
+AFTER a later operator give the value at frame 1. Found 2026-10-17 on an explainer reel: a "hide after" helper read
+`tuple(ob.scale)` as its start value after a GLB import had reset it to 0, keyed 0 -> 0, and figures shrank over 5 s
+instead of vanishing on cue; it was rendered in full before a frame sheet caught it. Read keyed values from the
+F-curves at the time you need (`fcurve.evaluate(frame)`), never from the object.

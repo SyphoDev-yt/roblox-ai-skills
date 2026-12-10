@@ -35,7 +35,7 @@ local ULT_COLOUR = Color3.fromRGB(255, 205, 60)
 
 -- Place a rig so its HumanoidRootPart lands on `at` (facing), then ground it by its FEET: the soles go to
 -- at.Y - 3 (a standard R6 root sits 3 studs above the soles). Model:PivotTo alone uses the model's own
--- pivot, which on the imported rigs is not the root, and some rigs (CA Goku) carry the root higher above
+-- pivot, which on the imported rigs is not the root, and some imported rigs carry the root higher above
 -- the legs than a standard R6, so rooting alone still left them waist-deep in the floor.
 function HitSystem.placeRoot(model: Model, at: CFrame)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -434,7 +434,7 @@ local function addPhysics(target: Model)
 	local g = workspace.Gravity
 	for _, p in target:GetDescendants() do
 		-- every part gets the lift, the root too: it rides the torso's assembly and is 2.8 of the body's 12.6 mass,
-		-- and without its share the body fell at ~145 instead of G (v5e: Spirit Bomb's launch peaked at 20, not ~37)
+		-- and without its share the body fell at ~145 instead of G (v5e: a big orb move's launch peaked at 20, not ~37)
 		if p:IsA("BasePart") then
 			if p.Name ~= "HumanoidRootPart" then
 				p.CustomPhysicalProperties = PhysicalProperties.new(0.7, PHYS.FRICTION, PHYS.ELASTICITY, 1, 1)
@@ -565,7 +565,7 @@ local function getUp(target: Model)
 	end
 	root.Anchored = true
 	-- the first frame is placed BEFORE the first Heartbeat: the rejoined (straight) limbs at the ragdoll's pose dipped
-	-- 0.2-0.34 under the floor for one sample (v5 take: sasuke1, dio1, law3, kakashi5)
+	-- 0.2-0.34 under the floor for one sample (measured on several test takes)
 	root.CFrame = CFrame.new(from.X, floorY(target, at) + clearance(bodyBoxes(target), from.Rotation), from.Z) * from.Rotation
 	hum.EvaluateStateMachine = true
 	b.mode = "getup"

@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Emit ONE Luau script that installs a mesh manifest as place-side MeshPart TEMPLATES.
+
+DEFECT IT EXISTS FOR (2026-10-08, a game build, section 3): the game clones creature
+and prop templates from ReplicatedStorage at runtime, but a published Model id is
+not a MeshPart, MeshId is not script-writable, and the Model carries no texture.
+So "the meshes are uploaded" left every creature a placeholder ball while every
+gate was green. Templates have to be CREATED in edit mode, through the plugin's
+`game:GetObjects(rbxassetid://<modelId>)`, with TextureID set by hand, and then
+saved with the place (Rojo cannot deliver a MeshId). This does exactly that and
+returns the inner meshId per asset, the third id nothing else can read.
+
+Usage:
+  install_templates.py --manifest work/meshes/manifest.json --out install.luau \
+      --root ReplicatedStorage/MyGameAssets --group Creatures=Critter,Bird,... \
+      --default-group Props
+  then run install.luau with the Studio MCP's execute_luau in EDIT mode, and save the place
+
+Templates are anchored, CanCollide/CanQuery/CanTouch false, CastShadow true, sized
+exactly as uploaded (the manifest's measured span). Re-running replaces them.
+
+2026-12-04 (supplied Meshy GLBs normalised to ~1 stud): optional
+per-asset manifest keys, all applied IN THE TEMPLATE so game code never carries a scale or
+rotation table:
+  "studs": 12, "studs_axis": "X"|"Y"|"Z"|"longest"   uniform scale to that span (measured
+                                                    on the inserted part, not typed)
+  "scale": 12.5                                     or a plain uniform factor
+  "yaw": 44                                         degrees about Y, so forward ends up -Z
+  "skinned": true                                   KEEP THE WHOLE MODEL (bones, the
+                                                    AnimationController, InitialPoses).
+DEFECT: taking only the MeshPart out of a rigged upload throws its 44 Bones away (they are
+children of the Model's MeshPart's siblings/descendants), and MeshPart.Size alone does not
+move bones, so a skinned mesh must be scaled with Model:ScaleTo. Measured: a Meshy reindeer
+Model upload arrived as Model{MeshPart, 44 Bone, AnimationController, InitialPoses folder}.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--root", default="ReplicatedStorage/GeneratedAssets",
+                    help="Service/Folder/... path the template folders go under")
+    ap.add_argument("--group", action="append", default=[],
+                    help="FolderName=Asset1,Asset2 (repeatable)")
+    ap.add_argument("--default-group", default="Props")
+    a = ap.parse_args()
+
+    m = json.load(open(a.manifest, encoding="utf-8"))
+    assets = m["assets"] if isinstance(m, dict) else m
+    groups: dict[str, str] = {}
+    for g in a.group:
+        folder, names = g.split("=", 1)
+        for n in names.split(","):
+            groups[n.strip()] = folder
+    rows = []
+    for e in assets:
+        # 2026-11-09: also accept mesh_bank.py's / batch _assets.json snake_case keys.
+        e["modelId"] = e.get("modelId") or e.get("model_id")
+        e["textureImageId"] = e.get("textureImageId") or e.get("textureId") or e.get("image_id")
+        if not e.get("modelId") or not e.get("textureImageId"):
+            continue
+        # 2026-10-16: optional "template_name" (a coffin template could not carry
+        # its asset name - the game forbade that substring) and "attributes" ({"Name": number|bool|
+        # string|{"Vector3": [x,y,z]}}) so measured seams travel WITH the template, not in a doc.
+        attrs = []
+        for k, val in (e.get("attributes") or {}).items():
+            if isinstance(val, dict) and "Vector3" in val:
+                x, y, z = val["Vector3"]
+                attrs.append("%s = Vector3.new(%r, %r, %r)" % (k, float(x), float(y), float(z)))
+            else:
+                attrs.append("%s = %s" % (k, json.dumps(val)))
+        fit = "nil"
+        if e.get("studs"):
+            fit = '{ studs = %r, axis = %s }' % (float(e["studs"]), json.dumps(e.get("studs_axis", "longest")))
+        rows.append('{ name = %s, model = "rbxassetid://%s", image = "rbxassetid://%s", group = %s, attrs = { %s }, fit = %s, scale = %s, yaw = %s, skinned = %s }' % (
+            json.dumps(e.get("template_name") or e["name"]), e["modelId"], e["textureImageId"],
+            json.dumps(groups.get(e["name"], a.default_group)), ", ".join(attrs), fit,
+            repr(float(e["scale"])) if e.get("scale") else "nil", repr(float(e.get("yaw", 0))),
+            "true" if e.get("skinned") else "false"))
+    root = a.root.split("/")
+    lua = f"""-- Generated by roblox-3d-model/scripts/install_templates.py. EDIT mode only.
+local ASSETS = {{
+    {(","+chr(10)+"    ").join(rows)}
+}}
+local node = game:GetService({json.dumps(root[0])})
+for i = 2, {len(root)} do
+    local seg = ({{{", ".join(json.dumps(r) for r in root)}}})[i]
+    local nx = node:FindFirstChild(seg)
+    if not nx then nx = Instance.new("Folder") nx.Name = seg nx.Parent = node end
+    node = nx
+end
+local out, bad = {{}}, {{}}
+for _, a in ASSETS do
+    local folder = node:FindFirstChild(a.group)
+    if not folder then folder = Instance.new("Folder") folder.Name = a.group folder.Parent = node end
+    local old = folder:FindFirstChild(a.name)
+    if old then old:Destroy() end
+    local ok, objs = pcall(function() return game:GetObjects(a.model) end)
+    local function factorFor(p)
+        if a.scale then return a.scale end
+        if not a.fit then return 1 end
+        local s = p.Size
+        local span = a.fit.axis == "X" and s.X or a.fit.axis == "Y" and s.Y or a.fit.axis == "Z" and s.Z
+            or math.max(s.X, s.Y, s.Z)
+        return a.fit.studs / span
+    end
+    if a.skinned and ok and objs[1] and objs[1]:IsA("Model") then
+        local m = objs[1]
+        local mp = m:FindFirstChildWhichIsA("MeshPart", true)
+        m.Name = a.name
+        m.Parent = folder
+        if mp then
+            mp.TextureID = a.image
+            mp.Anchored = true
+            mp.CanCollide = false
+            mp.CanQuery = false
+            mp.CanTouch = false
+        end
+        local f = mp and factorFor(mp) or 1
+        if f ~= 1 then m:ScaleTo(f) end
+        m:PivotTo(CFrame.Angles(0, math.rad(a.yaw), 0))
+        for k, val in a.attrs do m:SetAttribute(k, val) end
+        local bones = 0
+        for _, d in m:GetDescendants() do if d:IsA("Bone") then bones += 1 end end
+        out[a.name] = {{ meshId = mp and mp.MeshId, size = mp and {{ mp.Size.X, mp.Size.Y, mp.Size.Z }}, group = a.group, bones = bones, scale = f }}
+        continue
+    end
+    local part = ok and objs[1] and (objs[1]:IsA("MeshPart") and objs[1] or objs[1]:FindFirstChildWhichIsA("MeshPart", true))
+    if not part then
+        table.insert(bad, a.name .. ": " .. (ok and "no MeshPart in model" or tostring(objs)))
+    else
+        part.Parent = folder
+        if objs[1] ~= part then objs[1]:Destroy() end
+        part.Name = a.name
+        part.TextureID = a.image
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.CastShadow = true
+        local f = factorFor(part)
+        if f ~= 1 then part.Size = part.Size * f end
+        part.CFrame = CFrame.Angles(0, math.rad(a.yaw), 0)
+        for k, val in a.attrs do part:SetAttribute(k, val) end
+        out[a.name] = {{ meshId = part.MeshId, size = {{ part.Size.X, part.Size.Y, part.Size.Z }}, group = a.group, scale = f }}
+    end
+end
+pcall(function() game:GetService("ChangeHistoryService"):SetWaypoint("install_templates") end)
+return game:GetService("HttpService"):JSONEncode({{ installed = out, failed = bad }})
+"""
+    open(a.out, "w", encoding="utf-8", newline="\n").write(lua)
+    print(f"wrote {a.out}: {len(rows)} assets")
+
+
+if __name__ == "__main__":
+    main()

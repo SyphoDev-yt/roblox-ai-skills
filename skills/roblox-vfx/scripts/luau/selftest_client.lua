@@ -1,6 +1,6 @@
 -- VFXSelfTest - TEMPORARY LocalScript, installed only to verify a playtest.
 --
--- capture_screenshot is EDIT MODE ONLY and execute_luau reaches only the edit
+-- screen_capture is EDIT MODE ONLY and execute_luau reaches only the edit
 -- DataModel, so the running game cannot be inspected or photographed from the
 -- MCP at all. LogService output is the one channel that does come back. So this
 -- fires every effect in turn and prints what actually got built - which checks

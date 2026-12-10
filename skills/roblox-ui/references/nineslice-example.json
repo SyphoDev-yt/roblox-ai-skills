@@ -1,0 +1,35 @@
+{
+  "_comment": "9-slice example (2026-12-01). Each slice image is a white source from scripts/nineslice.py gen, tinted by the node's colour. The same three small PNGs draw every size below: a panel at 480x400 and 300x200, a button at 300x96 and 180x88. Build: python scripts/ui_build.py references/nineslice-example.json --out <out> --icons <folder with frame_*.png> --png --model --luau",
+  "name": "SliceExample",
+  "theme": "theme.json",
+  "resolution": [1280, 720],
+  "kind": "page",
+  "children": [
+    {
+      "type": "panel", "name": "BigPanel", "colour": "panel",
+      "size": [0, 480, 0, 400], "pos": [0, 380, 0.5, 0], "anchor": [0, 0.5],
+      "slice": {"image": "frame_edgelight", "center": [23, 23, 25, 25], "scale": 1.0},
+      "children": [
+        {"type": "label", "name": "BigTitle", "text": "SEED SHOP", "textColour": "ink", "textStroke": 0,
+         "textScale": 0.7, "size": [1, -64, 0, 64], "pos": [0.5, 0, 0, 36], "anchor": [0.5, 0]},
+        {"type": "label", "name": "BigBody", "text": "One 48px image, any size", "textColour": "inkSoft",
+         "textStroke": 0, "textScale": 0.6, "size": [1, -64, 0, 48], "pos": [0.5, 0, 0, 120], "anchor": [0.5, 0]},
+        {"type": "button", "name": "BigBuy", "colour": "green", "text": "BUY 250",
+         "size": [0, 300, 0, 96], "pos": [0.5, 0, 1, -40], "anchor": [0.5, 1],
+         "slice": {"image": "frame_panel", "center": [19, 19, 21, 21], "scale": 1.0}}
+      ]
+    },
+    {
+      "type": "icon", "name": "GlassCard", "colour": "dark",
+      "size": [0, 300, 0, 200], "pos": [1, -60, 0.5, -20], "anchor": [1, 0.5],
+      "slice": {"image": "frame_glass", "center": [22, 22, 24, 24], "scale": 1.0},
+      "children": [
+        {"type": "label", "name": "CardTitle", "text": "GLASS CARD", "textColour": "onDark", "textStroke": 0,
+         "textScale": 0.7, "size": [1, -48, 0, 48], "pos": [0.5, 0, 0, 24], "anchor": [0.5, 0]},
+        {"type": "button", "name": "SmallGo", "colour": "blue", "text": "GO",
+         "size": [0, 180, 0, 88], "pos": [0.5, 0, 1, -24], "anchor": [0.5, 1],
+         "slice": {"image": "frame_panel", "center": [19, 19, 21, 21], "scale": 1.0}}
+      ]
+    }
+  ]
+}

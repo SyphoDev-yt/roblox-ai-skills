@@ -49,7 +49,7 @@ def held(name, mesh_name, grip_y, scale=1.0, tex="blade_katana", col=(1, 1, 1), 
             "Follow": hand, "FollowOffset": [round(v, 4) for v in off]}
 
 
-GRIP = {"katana": 0.62, "sword_asta": 0.62, "sword_light": 0.42}
+GRIP = {"katana": 0.62, "sword_great": 0.62, "sword_light": 0.42}
 ROCKS = ["rock_0", "rock_1", "rock_2", "rock_3", "rock_4"]
 STONE = (0.62, 0.55, 0.5)
 

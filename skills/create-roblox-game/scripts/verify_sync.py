@@ -4,12 +4,13 @@
     python verify_sync.py --game <game folder>            # exit 0 = in sync
     python verify_sync.py --game <game folder> --studio <id>
 
-THE DEFECT THIS EXISTS FOR (found in the animation stage of a game build). The animation
+THE DEFECT THIS EXISTS FOR (2026-09-29, a party game, section 3). The animation
 stage was reported working. It had been tested in play - but by a probe script
 that registered and played the clips ITSELF. The game's own AnimController in
 Studio was a day-old version (2256 chars; disk 4282): Rojo had silently stopped
 applying edits partway through the session, with the plugin still showing
-"connected" and two ESTABLISHED sockets. A human found it: the animation was not in the game. Every file gate was green, because every file gate reads
+"connected" and two ESTABLISHED sockets. A human playtest found it: "It hasn't
+put the animation in the game." Every file gate was green, because every file gate reads
 the DISK. Nothing compared the disk to what Studio would actually run.
 
 This walks default.project.json, maps every .luau/.lua file to its instance path

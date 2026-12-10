@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create the workspace a build runs in, and the one document it runs from.
 
-    new_game.py "My Game" --dir <games folder>/MyGame
+    new_game.py "Coin Dash" --dir ~/Projects/CoinDash
 
 Lays down the roblox-code scaffold (by calling that skill's own scaffolder, so
 there is one definition of a project and not two), then adds:
@@ -26,12 +26,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# The skills folder is the parent of this skill, wherever the user installed it;
-# fall back to the standard Claude Code location.
-_SKILLS = Path(__file__).resolve().parent.parent.parent
-CODE_SKILL = _SKILLS / "roblox-code" / "scripts" / "new_project.py"
-if not CODE_SKILL.exists():
-    CODE_SKILL = Path.home() / ".claude" / "skills" / "roblox-code" / "scripts" / "new_project.py"
+CODE_SKILL = Path.home() / ".claude" / "skills" / "roblox-code" / "scripts" / "new_project.py"
 
 TODO = "TODO"
 
@@ -45,14 +40,14 @@ criterion passed.
 |---|---|---|---|
 | 0 | preflight | every REQUIRED row green | [ ] |
 | 0b | save the place | `place_state.py` says SAVED. **File > Save to File As, NEVER Ctrl+S** (that publishes) | [ ] |
-| 1 | research | a findings file naming the genre, with sources that were opened | [ ] |
+| 1 | research | a findings file naming the genre with sources opened; roblox-market-research deep scan + `lifecycle.py` stage (INFANCY / early GROWTH); game-feasibility scorecard in `design/` | [ ] |
 | 2 | design | `validate.py` passes: no TODO left, every referenced spec exists | [ ] |
-| 3 | code | `roblox-code/scripts/check.py` all four gates green | [ ] |
-| 4 | map | the prover returns PASS, not UNVERIFIABLE | [ ] |
-| 5 | meshes | manifest lists MEASURED bounds and tri counts, all under budget | [ ] |
-| 6 | ui | mockup PNG and .model.json emitted from the same tree | [ ] |
-| 7 | animation | verification renders exist AND were looked at | [ ] |
-| 8 | vfx | phase-frozen captures for every effect | [ ] |
+| 3 | code | `roblox-code/scripts/check.py` every gate green | [ ] |
+| 4 | map | `prove.py --json work/map/report.json` returns PASS, not UNVERIFIABLE; `check_contract.py` green | [ ] |
+| 5 | meshes | manifest lists MEASURED bounds and tri counts, all under budget; templates installed | [ ] |
+| 6 | ui | PNG and .model.json emitted from the same tree; `verify_ui.py` green; icons uploaded | [ ] |
+| 7 | animation | verification renders exist AND were looked at against `_intent`; clips uploaded before publish | [ ] |
+| 8 | vfx | roblox-vfx critic_gate and sim/tools gates pass; one sim sheet per effect looked at | [ ] |
 | 9 | sfx | roles filled == roles requested, zero unfilled | [ ] |
 | 10 | assembly | build stamp in Output, no duplicate modules, map + assets placed | [ ] |
 | 10b | **wiring** | `verify_wired.py` green on the STATIC and the LIVE pass. Nothing generated is still a placeholder | [ ] |
@@ -63,16 +58,15 @@ Re-save the place (File > Save to File) at every stage boundary. An unsaved
 place cannot be reopened after a crash, and Studio does crash.
 
 Stages 4 to 9 are the asset block and are mutually independent. They are the only
-part of this list that may be fanned out to parallel workers (the default; see the
-create-roblox-game skill). Stages 10 to 12 are single-threaded by law: one thread
-touches Studio.
+part of this list that may ever be fanned out, and only after a measurement says
+so. Stages 10 to 12 are single-threaded by law: one thread touches Studio.
 
 ## Ledger
 
 Every run is logged from the start, not reconstructed afterwards:
 
 ```
-python ~/.claude/skills/roblox-build-orchestrator/scripts/run_log.py init --run {slug} --mode fanout
+python ~/.claude/skills/roblox-build-orchestrator/scripts/run_log.py init --dir <absolute game folder>/build-runs --run {slug} --mode fanout
 ```
 """
 
@@ -114,17 +108,27 @@ STUBS = {
     "design/map.json": {
         "name": TODO,
         "theme": TODO,
-        "note": "roblox-map spec. Build from a REFERENCE IMAGE, never from imagination.",
+        # Added 2026-11-09: every roblox-map blockout emitter reads `layout` (section 2).
+        "layout": {"kind": TODO + ": plots|groves|line|road|islands (see each blockout_*.py docstring)"},
+        "note": "roblox-map spec. Build from a REFERENCE IMAGE, never from imagination. Reuse the game's "
+                "own models first. `layout` drives the section-2 blockout; list the parts the game finds "
+                "by name in `game_names` so check_contract.py can hold the dressed map to them.",
     },
     "design/meshes.json": {
+        # batch.py reads a top-level preset and per-asset preset/seed/studs (studs 0 = no scale target).
+        "preset": "prop",
         "assets": [
-            {"name": TODO, "prompt": TODO + ": a shaded 3D toy render of ...", "tris": 6000}
+            {"name": TODO, "prompt": TODO + ": a shaded 3D toy render of ...", "tris": 6000,
+             "studs": TODO + ": the asset's longest side in studs"}
         ],
-        "note": "roblox-3d-model. Colour: PAINT it (paint_texture.py), never project it.",
+        "note": "roblox-3d-model. Route by SHAPE CLASS first (existing model / organic batch / Kiln for hard "
+                "surface / a hair skill if you have one; no Kaggle). preset creature|prop. Colour: PAINT "
+                "it (paint_texture.py), never project it. Pass this file to batch.py with --manifest.",
     },
     "design/ui.json": {
         "screens": [{"name": TODO, "elements": []}],
-        "note": "roblox-ui spec. One tree emits the mockup, the .model.json and the Luau.",
+        "note": "The list of screens. roblox-ui builds each page from a generated ui_build spec "
+                "({name, theme, resolution, children}); one tree emits the PNG, the .model.json and the Luau.",
     },
     "design/animations.json": {
         "rig": "R15",
@@ -132,8 +136,10 @@ STUBS = {
         "note": "roblox-animation. Match a reference by ANGLE and fraction-of-reach, not distance.",
     },
     "design/vfx.json": {
-        "effects": [{"name": TODO, "from": "a recipe harvested into your own roblox-vfx library"}],
-        "note": "roblox-vfx. Harvest effects, never generate them from scratch.",
+        "effects": [{"name": TODO, "trigger": TODO, "look": TODO}],
+        # Was "harvest, never generate" until 2026-10-29: a harvested pack is a study set, not something to ship.
+        "note": "roblox-vfx. Build by its authoring route (\"HIGH-QUALITY VFX, every time\"): our own textures and meshes "
+                "through the sim, fxpolish.polish() on every effect, the sim/tools gate. Never ship harvested textures.",
     },
     "design/sfx.json": {
         "name": TODO,
@@ -173,7 +179,7 @@ def main() -> int:
     slug = slugify(a.title)
 
     if not CODE_SKILL.exists():
-        raise SystemExit(f"roblox-code skill not found at {CODE_SKILL}. Run preflight.py, and see LOCAL.md / the roblox-skills-setup skill.")
+        raise SystemExit(f"roblox-code skill not found at {CODE_SKILL}. Run preflight.py.")
 
     cmd = [sys.executable, str(CODE_SKILL), a.title, "--dir", str(root)]
     if a.force:

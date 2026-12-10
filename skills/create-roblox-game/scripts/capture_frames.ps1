@@ -7,7 +7,7 @@
 # from one still is how a build gets signed off with the weapon in the wrong
 # hand, which is exactly what happened here.
 #
-#   powershell -File render/capture_frames.ps1 -TitleMatch "Place1" -Seconds 12 -Fps 5
+#   powershell -File scripts/capture_frames.ps1 -TitleMatch "Place1" -Seconds 12 -Fps 5
 #
 # Then assemble a contact sheet and LOOK at every frame.
 #

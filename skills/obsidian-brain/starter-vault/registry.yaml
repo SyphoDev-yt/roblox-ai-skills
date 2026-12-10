@@ -1,0 +1,3 @@
+# Note registry. One line per note: id|type|status|path|memory_value|context_ttl|summary
+STA-0000|state|active|70 State/Current State.md|critical||The single authoritative summary of where things stand. Read first.
+STA-0001|state|active|70 State/Known Problems.md|high||Open problems and their status.

@@ -1,0 +1,16 @@
+{
+  "_doc": "Fill from the Creator Dashboard (Analytics > Funnels, Retention; Benchmarks need 100+ DAU) when there is no CSV export, then: liveops.py review --dir <game> --dashboard this.json. Step labels may be the contract key, the logged step name, or the step number. Roblox counts a skipped step as completed, so a step that reads 100% may be a step nothing fires: liveops.py check (wiring) is the cure.",
+  "exported": "TODO yyyy-mm-dd",
+  "window": "TODO e.g. last 7 days",
+  "funnels": {
+    "Onboarding": [
+      { "step": "Join", "users": 0 },
+      { "step": "TODO next step", "users": 0 }
+    ],
+    "TODO funnel name": [
+      { "step": "TODO", "users": 0 }
+    ]
+  },
+  "retention": { "D1": 0.0, "D7": 0.0 },
+  "benchmark_d1": [0.0, 0.0]
+}

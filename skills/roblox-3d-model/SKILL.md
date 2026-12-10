@@ -1,9 +1,13 @@
 ---
 name: roblox-3d-model
-description: Generate game-ready 3D models for Roblox from text prompts, headlessly and end to end, one asset or a whole batch - text to a VERIFIED 2D concept image, image to a high-poly mesh with Hi3DGen (a HuggingFace Space, one at a time; Kaggle is OFF, see the notice at the top), then headless Blender weld + decimate + UV + normal bake to a Roblox-legal MeshPart. GEOMETRY AND COLOUR BOTH WORK as of 2026-08-26 - colour is PAINTED procedurally into the UV atlas from a small JSON spec of stamps (paint_texture.py), which is exact and has no camera to align; the older concept-projection route still exists but smears and is only for assets that need the concept's actual markings. Assets go into Studio either with NO UPLOAD via AssetService EditableMesh/EditableImage (session-local, no credentials) or PERMANENTLY via a free Open Cloud upload as Model + Image (never Decal). batch.py chains the whole set: concepts, sheet, meshes, orient, paint, publish, studio - proven end to end. Use this whenever the user wants a Roblox mesh, prop, weapon, animal, crate, vehicle or any MeshPart generated rather than modelled by hand, wants a set of models made, wants an image turned into a Roblox model, asks about mesh triangle budgets, decimation, UV unwrapping or normal baking, or hits an asset upload that fails looking like a permissions error. Also trigger when a generated mesh is too heavy for Roblox, has no UVs, looks smooth and detail-less after being reduced, or when GPU quota is the thing blocking a batch of 3D generations.
+description: Generate game-ready 3D models for Roblox from text prompts, headlessly and end to end, one asset or a whole batch - EVERY MODEL IS BUILT IN HEADLESS BLENDER BY DEFAULT: creatures and animals from measured volumes against a reference picture (references/creature-route.md), props, weapons, buildings, vehicles and furniture code-built in bpy from their real components, plants and foliage code-built in bpy, all coloured by the procedural painter. An optional generative route (text to a VERIFIED 2D concept image, image to a high-poly mesh with Hi3DGen on a HuggingFace Space, then Blender weld + decimate + UV + normal bake) and Kiln are there if you want them (Kaggle is OFF, see the notice at the top). GEOMETRY AND COLOUR BOTH WORK as of 2026-08-26 - colour is PAINTED procedurally into the UV atlas from a small JSON spec of stamps (paint_texture.py), which is exact and has no camera to align; the older concept-projection route still exists but smears and is only for assets that need the concept's actual markings. Hard-surface props go through Kiln (code-authored GLB). Assets go into Studio either with NO UPLOAD via AssetService EditableMesh/EditableImage (session-local, no credentials) or PERMANENTLY via a free Open Cloud upload as Model + Image (never Decal). batch.py chains the whole set: concepts, sheet, meshes, orient, paint, publish, studio - proven end to end. Use this whenever the user wants a Roblox mesh, prop, weapon, animal, creature, crate, vehicle or any MeshPart generated rather than modelled by hand, wants a set of models made, wants an image turned into a Roblox model, wants a playable custom character, asks about mesh triangle budgets, decimation, UV unwrapping or normal baking, or hits an asset upload that fails looking like a permissions error. Also trigger when a generated mesh is too heavy for Roblox, has no UVs, looks smooth and detail-less after being reduced, or when GPU quota is the thing blocking a batch of 3D generations.
 ---
 
 # Roblox 3D models, headless
+
+> **First time on this machine?** Read `LOCAL.md` in this folder. If it does not exist, run the
+> `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
+> `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
 
 > **KAGGLE IS OFF. Do not use it (2026-10-19).** Kaggle's Terms of Use allow only
 > "internal, personal, non-commercial use", and its Acceptable Use Policy
@@ -19,10 +23,12 @@ description: Generate game-ready 3D models for Roblox from text prompts, headles
 > Face's terms for your use before relying on it: they have not been checked for
 > this. With a 16GB NVIDIA GPU you could run Hi3DGen yourself, but this skill
 > does not ship a script for that yet.
-
-> **First time on this machine?** Read `LOCAL.md` in this folder. If it does not exist, run the
-> `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
-> `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
+>
+> Before any free third-party compute platform runs this pipeline, read that
+> platform's own terms and acceptable-use text and quote the line that allows it;
+> if it cannot be read, tell the user compliance is UNKNOWN, never "you're fine". The
+> model licence, the quota and the platform's rules are three separate answers: the
+> Kaggle ban came after only the first two were checked.
 
 Text prompt in, a game-ready MeshPart in Studio out. Six stages, one gate.
 
@@ -38,13 +44,14 @@ tool for hard-surface props and the cost of finding that out at stage 4 is real.
 
 ## STATUS: geometry works, texturing works as of 2026-08-26
 
-Proven end to end on 2026-08-24 against real assets (a cow and a pig), on Kaggle. Stage 4b was broken on that run and was **rebuilt and verified
+Proven end to end on 2026-08-24 against real assets (a cow and a pig for a farm
+game), on Kaggle. Stage 4b was broken on that run and was **rebuilt and verified
 on 2026-08-26** against the same two assets. Read this before trusting any stage.
 
 | Stage | State |
 |---|---|
 | 1-2 concept image + gate | **works.** 16/16 generated, and the gate rejected 2 of them on sight |
-| 3 Hi3DGen | **works** (measured on Kaggle, which is now OFF). ~102 GPU-seconds per asset, ~600k faces out |
+| 3 Hi3DGen | **Hugging Face Space only** (`image_to_3d.py`), one or two meshes a day on free ZeroGPU. Kaggle, where the ~102 GPU-s / ~600k-face numbers below were measured, is OFF |
 | 4 Blender weld/decimate/UV/normal bake | **works.** 74:1 and 104:1 reductions, 6,000 tris, maps baked |
 | 4b colour | **works. PAINT it** (`paint_texture.py`), do not project. Projection was rebuilt on 2026-08-26 and still smears; painting is exact. See below |
 | 5 upload | **works**, run end to end 2026-08-26. Free: Open Cloud key costs nothing and Model/Image uploads cost no Robux. Needed only for a PERMANENT asset; stage 6 iterates with no upload at all |
@@ -146,22 +153,30 @@ if these ever get used close up.
 | UV coverage | 0.39 | 0.53 |
 | longest axis | 6.01 studs | 4.0 studs |
 
-**~102 GPU-seconds per asset** is the number to budget a batch with. Sixteen
-animals is about 27 minutes of a 30-hour weekly Kaggle allowance, not a fortnight.
+**~102 GPU-seconds per asset** was measured on Kaggle, which is now OFF. On the
+Space's free 300 GPU-seconds a day that is one or two assets a day, so a set of
+sixteen organics no longer fits a build day: route it (Kiln, T0+) instead.
 
 A third asset (**sheep**) failed with **CUDA out of memory** in the same run: VRAM
 is not released between assets in the loop. Unfixed.
 
-## First decide the shape class. This pipeline is for ORGANIC
+## First decide the shape class. Every route is BLENDER
 
-Route by what the object **is**, before touching a single stage.
+**Every model is built in headless Blender by default.** No GPU, no quota, no generation service. The generative
+pipeline (stages 1-4 below) and Kiln are optional extras. Route by what the object **is**, before touching a single
+stage. Top row first.
 
 | Object | Route |
 |---|---|
-| animals, creatures, plants, cloth, anything whose silhouette you would call *grown* | **this pipeline** |
-| guns, crates, lockers, vehicles, machinery, buildings, furniture, anything with flat faces and hard edges | **Kiln** (code-authored GLB), see `references/kiln-route.md`. Not this pipeline. |
+| **creatures and animals from a reference picture** | **DEFAULT: `references/creature-route.md`**: built in Blender from volumes (`scripts/creature/`), measured against the reference outline, then painted with `paint_texture.py`. Read `references/creature-design.md` first |
+| a **PLAYABLE custom character** (a cartoon animal or mascot the player spawns as, with clothes, a tail and its own walk/run/idle) | **`references/playable-character.md`**: Blender build split into body/Rigid/Layered pieces, Studio `auto_setup_avatar`, pieces wrapped as Accessories, clips checked against the real mesh, colour styles as per-part ColorMap swaps |
+| guns, crates, lockers, vehicles, machinery, buildings, furniture, anything with flat faces and hard edges | **Blender, code-built in bpy** from its real components: boxes, cylinders, bevels, booleans for openings, each component its own object with one material (hex colour in the material name, as `references/kiln-route.md` describes), joined per colour, front at Blender -Y (Roblox -Z), checked with `render_check.py` and `check_prop.py`. Glass set into openings, panels with real gaps, lamps, grille slats and trim are real parts, never painted into one skin. Windows, doors, frames, trim and shelves on anything a player walks beside are MODELLED with depth |
+| plants, foliage, cloth, anything else whose silhouette you would call *grown* | **Blender, code-built in bpy**: the `grass_clump.py` / `tier3_props.py` / `primitive_fallback.py` pattern (primitives or curves, voxel remesh into one closed surface, decimate to the budget, Smart UV), then the painter (`paint_texture.py`) |
+| a REAL, named production car (make + model), built to match and drive like the real one | the bpy component build above, from a blueprint, photos and the published specs; a dedicated real-car skill if you have one |
+| character HAIR (anime spikes, bangs, any hair accessory) | **Never the generative pipeline**: Hi3DGen melts thin locks into a helmet. Build the locks in Blender as curves, or use a dedicated hair skill |
+| **optional:** a sculpted generated look from a concept image, or Kiln for code-authored GLBs | the generative pipeline below (Hi3DGen on the Space, one or two a day), or `references/kiln-route.md` |
 
-The fork is structural, not a preference:
+Why the generative pipeline is optional, and why it was always wrong for hard surface:
 
 - **The 60:1 reduction only pays for itself on organic shapes.** Hi3DGen gives
   600k faces of detail and stage 4 throws almost all of it away, which is correct
@@ -172,16 +187,16 @@ The fork is structural, not a preference:
 - **Decimation actively fights hard surface.** `--decimate-mode collapse` rounds
   off exactly the edges a gun needs to keep. `planar` mitigates it. Neither fixes
   having generated the shape the wrong way.
-- **Colour is broken here and is not broken there.** Stage 4b produces unusable
-  maps (see above). Parametric geometry carries colour per part in its material
-  names, so it arrives correct.
+- **Colour costs a step here and is free there.** Here it needs stage 4b (the
+  painter, which works). Parametric geometry carries colour per part in its
+  material names, so it arrives correct with no paint spec.
 - **Hard surface is where variants live.** Skins, attachments, compact vs long
   barrel. Parametric geometry regenerates a variant in one turn; this pipeline
   reruns the full ~102-GPU-second chain per variant.
 
-**Where this pipeline wins and nothing else does:** organic shapes, turning an
-existing reference image into a mesh, and volume. Sixteen assets headless is
-about 27 minutes of GPU. Nobody hand-downloads sixteen GLBs.
+**If you do use the generative pipeline:** it turns an existing reference image into a sculpted organic mesh,
+one or two a day on the free Space. Everything from here to "Run a whole set" describes it; the Blender builds
+above reuse its painter (stage 4b), its Studio import and its upload steps.
 
 ## The one idea this skill is built on
 
@@ -197,7 +212,7 @@ mesh comes back wrong, that is a seed problem, not a judgement problem: rerun.
 expensive end, which is the difference between a thirty-second regenerate and a
 dead hour.
 
-## Read this first: five things that will bite
+## Read this first: six things that will bite
 
 **0. A GLB imports as a triangle soup, and it poisons everything downstream.**
 Measured while building this skill: glTF stores normals per corner, so Blender
@@ -222,8 +237,8 @@ the *normal* image, not the colour image. So:
 - there is nothing to bake a base colour from, and a base-colour bake produces a
   flat grey PNG that looks like a bug and is not one
 - `Smart UV Project` is mandatory, not optional cleanup
-- **the colour has to come from somewhere else**: the concept image projected on,
-  the `roblox-texture-gen` skill, or Studio's `generate_material`
+- **the colour has to come from somewhere else**: stage 4b paints it
+  (`paint_texture.py`, the default); concept projection is the fallback
 
 Advice to "bake base colour too if there is anything to capture" does not apply
 here: there is definitively nothing. Plan the colour stage separately.
@@ -245,6 +260,11 @@ key problem. `scripts/upload_asset.py` refuses `Mesh` with that explanation.
 and larger source art is downscaled on upload. Bake at 1024. Baking at 2048 and
 hoping costs bake time and buys nothing.
 
+**5. In Roblox, an open edge is a hole and the front is -Z.** Roblox draws one side
+of a face, so every generator asserts a closed mesh before export; a Blender -Y
+front arrives as local -Z; real objects go in at 1 stud = 0.302 m; collision stays
+on unless named walk-through. Each with its story: `references/traps.md` 7, 8, 26.
+
 ## Before the first run
 
 | Variable | Needed by | Notes |
@@ -252,7 +272,7 @@ hoping costs bake time and buys nothing.
 | `HF_TOKEN` | stages 1 and 3 | Raises the ZeroGPU quota above the signed-out floor and buys queue priority. Effectively required. |
 | `CF_ACCOUNT_ID`, `CF_API_TOKEN` | stage 1 only | Cloudflare Workers AI. Preferred for images because it costs **no** ZeroGPU quota, leaving all of it for the mesh. |
 | `ROBLOX_API_KEY` | stage 5 | Open Cloud key with Assets write. |
-| `ROBLOX_USER_ID` or `ROBLOX_GROUP_ID` | stage 5 | Who the asset is created under. |
+| `ROBLOX_USER_ID` or `ROBLOX_GROUP_ID` | stage 5 | Who the asset is created under (your own user or group id). |
 
 `gradio_client` must be installed (`pip install gradio_client`). The Blender
 commands below use `"$BLENDER"`: set the `BLENDER` environment variable to your
@@ -290,6 +310,14 @@ and pins the two failures that wasted a whole batch: all legs planted (the duck
 and goose each generated standing on one leg) and no ground plane or scenery (the
 pig generated on grass under a pink sky).
 
+**Put the framing clauses at the FRONT of the prompt.** A CLIP encoder (SD, SDXL, FLUX's CLIP branch) keeps 77
+tokens and silently drops the rest, negative prompt included; a 161-token prompt lost "one object, plain
+background" and every image came back a scene (`references/traps.md` 27).
+
+**For a creature, design before prompting:** decide what it is for in the game, give it one readable silhouette
+(head first, a big mass against a small one), and describe the body shape in the prompt (an early cow came back
+with horse proportions because nothing told the model otherwise).
+
 **Then read the PNG yourself and answer four questions:**
 
 1. Is it the object that was asked for?
@@ -309,12 +337,13 @@ OFF (see the notice at the top), so that leaves the Space:
 **Kaggle: OFF. Do not use it.** See the notice at the top. `kaggle_run.py` now
 stops with that message instead of running.
 
-**A HuggingFace Space (one-offs only).** `python scripts/image_to_3d.py --image
-work/concept.png --out work/high.glb`. Free ZeroGPU is **300 GPU-seconds per
+**The HuggingFace Space (the only stage-3 route now).** `python scripts/image_to_3d.py --image
+work/concept.png --out work/high.glb`, one asset per call; for a batch, write
+`<outdir>/<asset>/high.glb`. Free ZeroGPU is **300 GPU-seconds per
 day** against a generation of minutes, which is one or two meshes. Fine for a
-single test, useless for a set of sixteen.
+few hero assets, not for a set of sixteen (use Kiln or T0+ for the rest).
 
-Expect a GLB of roughly 600k faces and tens of MB. Both paths also save the
+Expect a GLB of roughly 600k faces and tens of MB. It also saves the
 normal-bridge image the model produced internally, which is the best diagnostic
 when a mesh comes back wrong: if the bridge is wrong, the concept was the
 problem and no reseed will fix it.
@@ -349,7 +378,7 @@ It writes `low.glb`, `normal.png` and `report.json` with the real triangle count
 ### 4b. Colour. Paint it, do not project it
 
 Hi3DGen returns no colour, so colour has to come from somewhere. There are two
-routes here and **the painter is the default**.
+routes here and **the painter is the default**, creatures included.
 
 #### The painter (default)
 
@@ -387,6 +416,10 @@ nothing to smear, and no mirror-pair view to choose. Working example in
 - **`mirror: "x"`** gives two eyes, two ears and two of anything from one entry.
 - **`facing`** restricts a stamp to surfaces pointing a given way, which is how
   eyes stay on the sides of the head instead of wrapping around it.
+- **`{"type": "material", "name": ..., "color": ...}`** colours every texel of one
+  material slot (prefix match): one colour per part on a hard-surface mesh.
+  `--export-low PATH` re-exports with ONE plain material, so the upload gives one
+  MeshPart and TextureID comes from the Image upload.
 - **The palette must come from `--describe`, not from looking at the concept.**
   A chroma test is not enough to drop the background: the pig concept's grey
   backdrop carries a pink cast off the subject, so a saturation threshold kept
@@ -400,6 +433,10 @@ nothing to smear, and no mirror-pair view to choose. Working example in
 - `uv_coverage` in the report should match `report.json` from stage 4. On the
   pig both read 0.525, which is the cheap proof that the rasteriser and Blender
   agree about the layout.
+
+**Never paint four (or three) curled or hooked arms round a centre** on any asset: a creature's peppermint swirl
+read as a swastika, a ban risk. One spiral stripe, rings or straight wedges instead; look at all six sides of every
+paint job (`references/traps.md` 30).
 
 **It took three passes on the pig**, each about two minutes: colours too dark
 under a dim preview, then the snout too small and the pupils sitting outboard of
@@ -421,6 +458,9 @@ Use it when the asset needs the concept's actual markings and a flat palette
 would lose them - a specific cow's patches, a decal, a logo. For anything
 stylised, paint.
 
+For an AI texture on a mesh already in Studio, the `roblox-texture-gen` skill
+(Studio MCP `generate_texture`) is the other option.
+
 ### 5b. The permanent route, verified end to end
 
 Run once when an asset is worth keeping. **Everything here is free**: the Open
@@ -433,13 +473,17 @@ python scripts/upload_asset.py --file work/out/color.png --name Pig_Tex  --asset
 
 Both returned `moderationState: Approved` immediately on a first run.
 
+**Moderation judges every mesh ALONE, and it can remove one later.** Before uploading a limb, tail, segment or any
+long rounded piece, look at that piece's own render and ask plainly whether it reads as rude; a pale shaft with a
+ball at each end was removed and put a strike on the uploading account (2026-12-08). If a piece might read as a
+penis, upload the creature as one model instead (`references/traps.md` 29).
+
 **THE TRAP THAT COSTS THE MOST TIME HERE: upload the texture as `Image`, NOT
 `Decal`.** Both succeed. Both come back Approved. Only one works. A Decal asset
 **wraps** an image and has a **different id** from the image inside it, so
 assigning a Decal id to `MeshPart.TextureID` **silently does nothing** and the
 model renders grey. There is no error anywhere. Measured: the Decal id
-left the pig grey; the Image id, from the same PNG,
-textured it correctly.
+left the pig grey; the Image id, from the same PNG, textured it correctly.
 
 **A .glb uploads as a `Model`, which means there is no bare mesh id to assign.**
 The Model wraps a MeshPart. To get a permanent `MeshId` you insert the Model
@@ -467,8 +511,9 @@ and no bridge, and it takes the same Luau. Two things about it:
 ### 5 and 6. Into Studio, with no upload
 
 **This is the finding that unblocked both stages.** The Open Cloud upload needs
-`ROBLOX_API_KEY` and the Studio MCP's `upload_decal` needs that or a
-`ROBLOSECURITY` cookie. With **neither set**, there is still a complete path:
+`ROBLOX_API_KEY`, and the retired third-party MCP's `upload_decal` needed that
+or a `ROBLOSECURITY` cookie (the official MCP's `upload_image` is images only
+and its auth is not yet measured here). With **neither set**, there is still a complete path:
 `AssetService` builds an `EditableMesh` and an `EditableImage` from raw data in
 process and hands back a real `MeshPart`.
 
@@ -527,17 +572,21 @@ cheap proof that the UVs themselves are sound.
 ## Run a whole set
 
 One manifest, eight stages, all resumable: an asset whose output exists is
-skipped unless `--force`.
+skipped unless `--force`. **Always pass `--manifest`** with your own set; without
+it batch.py uses the example set in `references/example-manifest.json` (a cow, a
+pig and a chicken). Copy that file to start yours.
 
 ```bash
-python scripts/batch.py concepts --outdir work/farm   # 1-2  text -> concept png
-python scripts/batch.py sheet    --outdir work/farm   #      LOOK at the gate sheet
-# 3  Kaggle is OFF: image_to_3d.py per asset (the Space), or Kiln for hard surface
-python scripts/batch.py meshes   --outdir work/farm   # 4    -> low.glb + normal
-python scripts/batch.py orient   --outdir work/farm   #      LOOK once, whole set
-python scripts/batch.py paint    --outdir work/farm   # 4b   spec + colour map
-python scripts/batch.py publish  --outdir work/farm   # 5    Open Cloud upload
-python scripts/batch.py studio   --outdir work/farm   # 6    emits _studio_wire.lua
+M="--manifest work/farm/meshes.json --outdir work/farm"
+python scripts/batch.py concepts $M   # 1-2  text -> concept png
+python scripts/batch.py sheet    $M   #      LOOK at the gate sheet
+# 3  Kaggle is OFF: image_to_3d.py per asset (the Space) -> work/farm/<asset>/high.glb
+python scripts/batch.py meshes   $M   # 4    -> low.glb + normal
+python scripts/batch.py report   $M   #      measured tris/bounds, exits 1 if over budget
+python scripts/batch.py orient   $M   #      LOOK once, whole set
+python scripts/batch.py paint    $M   # 4b   spec + colour map
+python scripts/batch.py publish  $M   # 5    Open Cloud upload
+python scripts/batch.py studio   $M   # 6    emits _studio_wire.lua
 ```
 
 Then run `_studio_wire.lua` through the Studio MCP's `execute_luau` in edit mode.
@@ -563,7 +612,8 @@ Two consequences, and the first one costs an hour if you meet it cold:
 settable by property assignment. Rojo will build the part, apply `TextureID`,
 `Size` and `CFrame`, and leave the geometry blank - and the only symptom is the
 plugin saying *"Synced, but 1 change failed to apply"* next to a part that looks
-like an untextured cube. Do not try to ship meshes through Rojo.
+like an untextured cube. Do not try to ship meshes through a `.model.json`. (An
+`.rbxmx` CAN carry `MeshId`: see `bake_templates_rbxmx.py` under "More tools".)
 
 **So there are two real routes, and they suit different jobs:**
 
@@ -575,9 +625,9 @@ like an untextured cube. Do not try to ship meshes through Rojo.
 The inner `mesh_id` is only discoverable by inserting the model once and reading
 `.MeshId` off the result, so **record it** alongside the model id rather than
 rediscovering it. In a game project that belongs in a `MeshBank.luau` next to the
-`SoundBank`, with a `work/meshes/install.lua` doing the insert - the same shape
-as the sfx stage, for the same reason: the ids live on disk, the instances live
-in the place.
+`SoundBank` (`scripts/mesh_bank.py`, `scripts/fill_meshbank_ids.py`), with a
+`work/meshes/install.lua` doing the insert - the same shape as the sfx stage, for
+the same reason: the ids live on disk, the instances live in the place.
 
 **And re-check orientation when a mesh replaces a primitive.** A Roblox
 `Cylinder`'s flat faces are on its LOCAL X and need a 90 degree roll to read as a
@@ -586,7 +636,11 @@ flat on the floor. Carry the corrective CFrame with the part, not in the caller.
 
 **Uploading was never the fragile part.** The pig, the cow, the coin and the
 trophy all uploaded first time. Everything above is about getting an uploaded
-asset *into the tree*.
+asset *into the tree*. **And a mesh is delivered only when the game USES it:** a
+verified coin mesh was deleted as cleanup while `CoinService` fell back to a
+Cylinder, and a trophy sat uploaded and homeless. Every name the game code looks
+an asset up by goes into the design's `luau_contract`, and create-roblox-game's
+`verify_wired.py` (static AND live pass) is the gate before handover.
 
 ### The two stages that need eyes, and why that is not a human clicking
 
@@ -608,7 +662,7 @@ body axis. Head opposite it means `min`; head on the same side means `max`.
 
 ### Speed: what is worth optimising, measured
 
-Timed on a desktop CPU with the pig, 2026-08-26. Optimise what is
+Timed on a 12-core desktop CPU with the pig, 2026-08-26. Optimise what is
 actually slow, not what feels slow.
 
 | Step | Cost | Verdict |
@@ -634,10 +688,9 @@ actually slow, not what feels slow.
 
 - **Hi3DGen sampler steps.** That is the quality knob, not a speed knob.
 - **Bake resolution.** Measured above: 1.3 s.
-- On a real sixteen-asset run the **Kaggle round trip dominates everything
-  local** - ~102 GPU-seconds per asset plus kernel boot and dependency install.
-  Local Blender work is minutes; the GPU stage is tens of minutes. Push all
-  sixteen in ONE kernel run and do the local stages while it is queued.
+- **Stage 3 dominates everything local**, and with Kaggle OFF it is the Space's
+  daily quota, not seconds: local Blender work is minutes, the Space gives one or
+  two meshes a day. Do the local stages on the meshes you have while it runs.
 
 ### The spec generator
 
@@ -674,7 +727,7 @@ count. **19 checks.**
 sphere looks the same from every side, so a view picker would score 100% while
 being wrong. It renders her from a known direction as a fake concept and asks the
 stage to recover that direction from silhouettes alone, then checks the colour
-bake landed. **9 checks.**
+bake landed.
 
 **Both suites pass as of 2026-08-24.** They fail loudly rather than exiting 0 on a
 broken artifact, which they have already done twice: the flat-normal-map bug in
@@ -689,15 +742,16 @@ correct.
 
 - `references/traps.md` - every failure mode found so far, symptom first
 - `references/licences.md` - the licence audit, what was read and when
+- `references/example-manifest.json` - a batch manifest to copy (`--manifest`); names, studs, prompts, optional per-asset `tris`
 - `scripts/export_for_studio.py` + `scripts/serve_assets.py` + `references/studio_import.lua` - the no-upload route into Studio
 - `scripts/make_paint_spec.py` - measured landmarks + palette -> a first-pass spec
 - `scripts/orient_sheet.py` - the head-end gate for a whole set in one image
 - `scripts/render_check.py` - six views of a textured mesh, for judging by eye
 - `scripts/paint_texture.py` - the painter, and `axes_probe.py` for object-space orientation
 - `references/example-pig.paint.json` - a hand-tuned spec (solid colour)
-- `references/example-manifest.json` - a batch manifest to copy (`--manifest`); names, studs, prompts, optional per-asset `tris`
 - `references/example-cow.paint.json` - a GENERATED spec (patterned, patch scatter)
 - `scripts/pair_sheet.py` - concept next to the mesh from both sides, the 4b eye check
+- `references/playable-character.md` - HOW: a playable custom character (auto-setup, accessories, arm checks, colour styles)
 - `references/kiln-route.md` - HOW: the hard-surface route with Kiln, run end to end to a Roblox-ready GLB
 - `scripts/kiln_to_roblox.mjs` - Kiln GLB -> Roblox: -Z front, studs, one mesh per hex-named colour, 20k tri gate
 - `references/example-rifle.kiln.js` - a worked hard-surface program
@@ -706,14 +760,41 @@ correct.
 
 ## Fallback ladder
 
+The default for every model is the Blender build in the routing table near the top. This ladder covers the
+optional routes.
+
 | Tier | Route | When |
 |---|---|---|
-| T3 | Kiln program -> `kiln_to_roblox.mjs` -> Studio Import 3D | **Hard-surface objects.** First choice for them, not a fallback |
-| T2 | This pipeline | Default for organic, and for any batch |
-| T1 | Studio MCP `generate_mesh` (Cube 3D) | Space down, quota gone, or the clock beat you |
+| B | **Headless Blender build** (creature route, bpy component build, bpy foliage) | **The default for every model** |
+| T3 | Kiln program -> `kiln_to_roblox.mjs` -> Studio Import 3D | Optional, if you prefer code-authored GLBs |
+| T2 | The generative pipeline, stage 3 on the HF Space | Optional, for a sculpted generated look; one or two meshes a day on free ZeroGPU |
+| T1 | Studio MCP `generate_mesh` (Cube 3D) | Space down, quota gone, or the clock beat you (needs Studio) |
 | T0 | Primitive parts assembled in code | Always works, never impressive |
+| T0+ | `scripts/primitive_fallback.py`: primitives joined, voxel-remeshed into ONE closed mesh, decimated, UV'd, painted, published like a T2 asset | Space quota gone / Hi3DGen unavailable. Measured 2026-10-08: 17 cute, readable toy creatures and props in ~20 min. Write one recipe per asset in its `design()` (four worked recipes ship) |
 
 Decide which tier you will drop to before you start a long batch. Deciding mid-run wastes the run.
+
+**Kaggle is OFF (2026-10-19, see the notice at the top).** Do not repin or rerun
+the Kaggle kernel; `kaggle_run.py` stops on purpose.
+
+**After publishing, install the templates:** `scripts/install_templates.py`
+emits one Luau that `GetObjects`-loads each Model in EDIT mode, sets TextureID,
+parks the MeshParts under a ReplicatedStorage folder and returns each inner meshId.
+Manifest keys: `install_templates.py` reads `modelId` + `textureImageId` (or
+`textureId`); `mesh_bank.py` reads `model_id` + `image_id` (+ `mesh_id`). Both
+now accept either spelling (2026-11-09).
+`scripts/portrait_render.py` renders the UI portrait of the finished mesh.
+
+## More tools
+
+| Script | Does |
+|---|---|
+| `install_models.py` | Like install_templates, but builds Model templates with a PrimaryPart and named Attachments (a gun's GripPoint / Muzzle / SupportPoint) plus an optional multi-part tintable helmet. The manifest shape is in its docstring |
+| `bake_templates_rbxmx.py` | For a game rebuilt from disk with Rojo every time: resolve each upload's INNER mesh id once in Studio, then write the templates into an `.rbxmx` (MeshId IS a plain Content property there), so the art survives every `rojo build` |
+| `glb_shift.py` | Move a GLB's origin by translating its vertices in place, no Blender (a Blender round trip re-splits the mesh into a triangle soup) |
+| `glb_tool.py` | Measure (and optionally yaw) the GLB that is actually uploaded, no Blender: bounds in Roblox axes, the cross-section profile, open edges |
+| `render_rig.py` | Render a multi-part rig (.blend or a folder of part GLBs) in game-like fog at player distances, a face close-up and a posed frame, by eye |
+| `bake_parts_atlas.py` | Bake every mesh in a .blend to its own 1024 colour atlas + GLB, encoded to sRGB once (the half-brightness trap), and measure it |
 
 ## Quadrupeds: rig, animate, and export as a SKINNED mesh
 
@@ -742,6 +823,11 @@ the swing axis per bone because `Bone.Transform` is expressed in the bone's own
 rest frame - a hardcoded X rotation is right for some bones and quietly wrong for
 others, which reads as "the walk looks a bit odd" rather than as a bug.
 
+A rigged GLB that already ships its own clips (Meshy and the like): the
+roblox-animation skill's `glb_clips.py` rebuilds those clips for Roblox, and
+`install_templates.py` with `"skinned": true` keeps the bones when it installs the
+template.
+
 ## Mesh verification scripts
 
 | Script | Answers |
@@ -751,3 +837,5 @@ others, which reads as "the walk looks a bit odd" rather than as a bug.
 | `landmarks.py` | Dump a mesh's landmarks with the head end STATED, not inferred |
 | `zprofile.py` | Per-height slice - how wide is the mesh at each point along its length. Print the whole profile BEFORE writing a rule about its shape; three verifier rewrites came from picking an extreme instead of a landmark |
 | `finish_creature.py` | Centre a creature on its own mass, export, and MEASURE the result |
+| `measure_set.py` | Every `<asset>/out/low.glb` of a batch against its brief in one table: over budget, span off, open edges |
+| `compare_sheet.py` | Two colour maps on the same mesh, same views and light, for a before/after |

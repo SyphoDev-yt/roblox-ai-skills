@@ -37,7 +37,8 @@ points up over the shoulder — that is what makes hands look wrong.
 ### Arms ABOVE the head: swing them up SIDEWAYS, not forward-then-spread
 
 Measured 2026-09-29 (a cheer animation), on the community R15 rig, and the Blender
-report and the engine agree to 0.1 stud:
+report and the engine agree to 0.1 stud. This is for both arms overhead (cheer, surrender, lift); a POINT is the
+opposite, forward then out (r6-force.md, "Pointing"):
 
 | `FK_UpperArm.R` | right hand (x out, z up; head at z 1.0) | reads as |
 |---|---|---|

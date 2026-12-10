@@ -10,8 +10,9 @@
 -- 1024x1024 texture rebuilt in 0.05s, into a place with placeId 0 and no
 -- credentials of any kind set.
 --
--- WHY THIS EXISTS. The Open Cloud upload needs ROBLOX_API_KEY and the MCP's
--- upload_decal needs that or a ROBLOSECURITY cookie. With neither set there is
+-- WHY THIS EXISTS. The Open Cloud upload needs ROBLOX_API_KEY and the retired
+-- third-party MCP's upload_decal needed that or a ROBLOSECURITY cookie (the
+-- official MCP's upload_image takes images only, never a mesh). With neither set there is
 -- still a complete path: AssetService can build an EditableMesh and an
 -- EditableImage from raw data and hand back a real MeshPart, all in process.
 --

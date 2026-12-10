@@ -1,11 +1,13 @@
 {
  "name": "example",
  "roles": [
-  { "name": "sheep_bleat", "query": "sheep bleat", "kind": "SoundEffect",
-    "min_len": 0.3, "max_len": 4.0, "volume": 0.5 },
-  { "name": "footstep_grass", "query": "footstep grass", "kind": "SoundEffect",
-    "min_len": 0.1, "max_len": 1.5, "volume": 0.4 },
-  { "name": "ambience", "query": "countryside ambience", "kind": "Music",
-    "min_len": 20, "max_len": 300, "volume": 0.2, "looped": true }
+  { "name": "sheep_bleat",   "query": "sheep bleat",      "kind": "SoundEffect", "min_len": 0.3, "max_len": 4.0, "volume": 0.5 },
+  { "name": "wolf_howl",     "query": "wolf howl",        "kind": "SoundEffect", "min_len": 1.0, "max_len": 8.0, "volume": 0.6 },
+  { "name": "wolf_growl",    "query": "wolf growl",       "kind": "SoundEffect", "min_len": 0.4, "max_len": 5.0, "volume": 0.6 },
+  { "name": "footstep_grass","query": "grass footstep",   "kind": "SoundEffect", "min_len": 0.1, "max_len": 1.5, "volume": 0.35 },
+  { "name": "whistle",       "query": "shepherd whistle", "kind": "SoundEffect", "min_len": 0.2, "max_len": 3.0, "volume": 0.5 },
+  { "name": "ui_click",      "query": "ui click button",  "kind": "SoundEffect", "min_len": 0.02, "max_len": 1.0, "volume": 0.4 },
+  { "name": "gate_open",     "query": "wooden gate open", "kind": "SoundEffect", "min_len": 0.3, "max_len": 5.0, "volume": 0.5 },
+  { "name": "delivered",     "query": "success chime reward", "kind": "SoundEffect", "min_len": 0.3, "max_len": 5.0, "volume": 0.5 }
  ]
 }

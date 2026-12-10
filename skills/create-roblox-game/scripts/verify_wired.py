@@ -103,8 +103,8 @@ local function inspect(d)
     -- Record BOTH the bare name and the full dotted path.
     --
     -- REQUIRED holds contract entries like
-    -- "ReplicatedStorage.Assets.Weapons.ExampleBlade", and this table used to be
-    -- keyed only by d.Name ("ExampleBlade"). So the lookup below could never
+    -- "ReplicatedStorage.Assets.Weapons.EmberBlade", and this table used to be
+    -- keyed only by d.Name ("EmberBlade"). So the lookup below could never
     -- match, and every contract name reported MISSING no matter what the tree
     -- actually held - a check that cannot pass tells you nothing, and after the
     -- first run people stop reading it. Measured 2026-09-01 on a game whose
@@ -124,7 +124,9 @@ local function inspect(d)
         if d:IsA(class) then
             counts[class] = (counts[class] or 0) + 1
             local ok, v = pcall(function() return d[prop] end)
-            if ok and (v == nil or tostring(v) == "") then
+            -- A button that draws itself with child frames is a hit area: an empty Image is the design.
+            local hitArea = class == "ImageButton" and d:FindFirstChildWhichIsA("GuiObject") ~= nil
+            if ok and not hitArea and (v == nil or tostring(v) == "") then
                 -- An empty content property is not automatically a defect. Some
                 -- ids CANNOT ride in the instance file - Rojo 7.4.1 cannot sync
                 -- an Image to current Studio at all - so they are carried as a
@@ -135,7 +137,7 @@ local function inspect(d)
                 -- a design; "empty, with nothing pointing anywhere" is the blank
                 -- HUD this whole check was written for. Report them separately
                 -- and let the judge resolve the pointer against the bank.
-                local okAttr, ptr = pcall(function() return d:GetAttribute("Icon") end)
+                local okAttr, ptr = pcall(function() return d:GetAttribute("IconName") or d:GetAttribute("Icon") end)
                 if okAttr and type(ptr) == "string" and ptr ~= "" then
                     table.insert(deferred, class .. "|" .. prop .. "|" .. d:GetFullName() .. "|" .. ptr)
                 else
@@ -332,7 +334,7 @@ def live_pass(root: Path, report: Path, live_stages: set[str]) -> list[str]:
     if deferred:
         banks = "\n".join(
             b.read_text(encoding="utf-8", errors="ignore")
-            for b in root.glob("src/shared/Config/*Bank.luau")
+            for b in [*root.glob("src/shared/Config/*Bank.luau"), *root.glob("src/shared/Config/UiIcons.luau")]
         )
         for d in deferred:
             _cls, prop, where, ptr = (d.split("|", 3) + ["?", "?", "?"])[:4]
@@ -361,6 +363,14 @@ def live_pass(root: Path, report: Path, live_stages: set[str]) -> list[str]:
         if stage not in live_stages:
             continue
         got = counts.get(cls, 0)
+        # Sounds may be made at run time from a config of ids (varied, pooled): nothing to find in Edit mode. That
+        # counts only if the config holds real ids AND client code builds a Sound. Prove they load in play.
+        if stage == "sfx" and got < minimum:
+            config = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in root.glob("src/shared/Config/*.luau"))
+            client = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in root.glob("src/client/**/*.luau"))
+            if re.search(r"Sounds\s*=\s*\{[\s\S]*?rbxassetid://\d+", config) and 'Instance.new("Sound")' in client:
+                print("  deferred  sounds are built at run time from a config of ids")
+                continue
         if got < minimum:
             problems.append(
                 f"LIVE: found {got} {cls} in the whole game, expected at least "

@@ -22,6 +22,8 @@ AGENTS_DIR = HOME / ".claude" / "agents"
 SKILLS = [
     "create-roblox-game", "roblox-build-orchestrator", "roblox-code", "roblox-map", "roblox-ui",
     "roblox-vfx", "roblox-sfx", "roblox-animation", "roblox-3d-model", "roblox-texture-gen",
+    "roblox-cutscene", "roblox-game-ideas", "game-feasibility", "roblox-market-research",
+    "roblox-liveops", "roblox-game-health", "obsidian-brain",
 ]
 
 # tool -> (needed by, how to get it)
@@ -46,6 +48,8 @@ ENV = {
     "CF_ACCOUNT_ID": ("concept images / icons via Cloudflare Workers AI (free tier)", False),
     "CF_API_TOKEN": ("pairs with CF_ACCOUNT_ID", False),
     "KILN_HOME": ("roblox-3d-model hard-surface route (optional)", False),
+    "ROBLOX_UNIVERSE_ID": ("roblox-game-health: your own live game's universe id (optional)", False),
+    "ROBLOX_ANALYTICS_KEY": ("roblox-game-health: Open Cloud key with analytics read for your game (optional)", False),
 }
 
 

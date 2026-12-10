@@ -1,0 +1,63 @@
+{
+  "_doc": "roblox-liveops contract. Replace every TODO; `liveops.py validate` fails while any survive. Stage 2 (tutorials) and stage 4 (shop) may stay as a 'declined: <reason>' string until those stages run.",
+  "game": "TODO game name",
+  "place": {
+    "live_place_id": "TODO the published place id players join",
+    "universe_id": "TODO the experience (universe) id, for Open Cloud reads",
+    "test_place_id": 0,
+    "studio_suffix": "_studio",
+    "test_suffix": "_test",
+    "analytics_on_test_place": false
+  },
+  "stores": {
+    "Player": "TODO the live save store name, e.g. MyGamePlayer_v1",
+    "Feedback": "TODO e.g. MyGameFeedback_v1"
+  },
+  "onboarding": {
+    "budget_seconds": 90,
+    "max_steps": 7,
+    "payout_step": "TODO key of the step where the core loop first pays out",
+    "steps": [
+      { "key": "Join", "name": "Join", "target_s": 0 },
+      { "key": "TODO", "name": "TODO", "target_s": "TODO" }
+    ]
+  },
+  "funnels": [
+    {
+      "name": "TODO e.g. Zones",
+      "steps": [{ "key": "TODO", "name": "TODO", "target_min": "TODO" }]
+    }
+  ],
+  "currencies": ["TODO"],
+  "transaction_types": ["Gameplay", "Shop", "IAP", "ContextualPurchase", "TimedReward", "Onboarding"],
+  "custom_events": [],
+  "feedback": {
+    "enabled": true,
+    "store": "Feedback",
+    "mailbox_name": "FeedbackMailbox",
+    "screen": "FeedbackScreen",
+    "scenery_folder": "LiveopsScenery",
+    "position": "TODO [x, y, z] near the spawn, where every new player walks past",
+    "yaw": 0,
+    "prompt": "Leave feedback",
+    "min_chars": 3,
+    "max_chars": 300,
+    "cooldown_seconds": 300,
+    "thanks_text": "Thanks! Every note gets read.",
+    "prompt_hint": "Stuck? Found a bug? Got an idea? Tell us."
+  },
+  "pacing": {
+    "model": "liveops/pace_model.py",
+    "config": ["src/shared/Config/GameConfig.luau"],
+    "strategies": ["optimal", "casual"],
+    "gate_strategy": "casual",
+    "runs": 200,
+    "horizon_min": 120,
+    "early_window_min": 15,
+    "early_gap_min": 4,
+    "wall_gap_min": 12,
+    "late_factor": 1.5
+  },
+  "tutorials": "declined: stage 2 not run yet",
+  "shop": "declined: stage 4 not run yet"
+}

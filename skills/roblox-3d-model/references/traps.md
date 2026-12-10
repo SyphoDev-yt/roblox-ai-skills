@@ -110,9 +110,24 @@ The pipeline normalises the longest axis and applies the transform **before**
 duplicating, because baking across two differently-scaled objects produces
 garbage that looks like a UV problem.
 
-**Still unverified:** the exact stud-per-unit factor Roblox applies to an uploaded
-GLB, and which way the model faces on import. Check both on the first real asset
-and record the answer here.
+**Measured since (roblox-map, 2026-09-15):** 1 Blender unit imports as exactly 1
+stud, and a front modelled on Blender **-Y** arrives as Roblox local **-Z** under
+`PivotTo(CFrame.Angles(0, yaw, 0))`. Facing maths that assumed +Z turned every
+street house's back to the road. For any
+new generator, clone the template, `PivotTo(CFrame.new())` and print a front part's
+offset before trusting a yaw.
+
+**A real-world object is sized at character scale:** a default R15 character
+(5.458 studs) is an average 1.65 m adult, so **1 stud = 0.302 m** (3.31 studs per
+metre). A car built at 0.28 m/stud was rejected on sight as too big next to the
+character (2026-12-03). Fit seats by reclining them and moving them inboard,
+never by enlarging the object; keep physics in real units through the same constant.
+
+**Never type a bound.** Downstream code (placement, overlap tests, budgets) reads
+the size the exporter MEASURED from the file, never a number typed from the
+generator's parameters: a regenerated mesh drifted 47% from its typed bound and
+every check reasoned about a shape that no longer existed. `ScaleTo` is uniform, so scale from the dimension you
+care about.
 
 ---
 
@@ -121,6 +136,13 @@ and record the answer here.
 `CollisionFidelity` defaults to `Precise`. On a 10k-triangle mesh that is a
 physics trap that shows up long after the import, when nobody connects the two.
 Set `Box` or `Hull` at insert time; `references/studio-wire.lua` does.
+
+**And collision stays ON unless the thing is named as walk-through.** A cache that set `CanCollide = false` on every mesh
+let players walk through every tree, house and cliff, and no check or screenshot
+showed it. Default ON, with an explicit walk-through list (grass, flowers, crops,
+lilypads); wrong the strict way trips someone on a lilypad, wrong the permissive
+way makes a map unplayable. Templates that are cloned into the world must carry
+the collision their clones need.
 
 ---
 
@@ -266,7 +288,7 @@ Related and worse: `kernels_output` does **not** empty its destination, so files
 from a previous run survive and get redistributed as if fresh. On the mesh stage
 that quietly overwrites a new GLB with an old one. `fetch` now clears the landing
 directory first - by emptying its CONTENTS rather than the directory itself,
-because on Windows inside a cloud-synced folder (a sync client) the folder is often locked by the sync client
+because on Windows inside a cloud-synced folder the folder is often locked by the sync client
 and `rmtree` dies with WinError 32 after already deleting everything inside.
 
 ---
@@ -298,7 +320,7 @@ problem. If you are standing this up again, read the list before you start.
 | 1 | `import trellis` | The **Space** uses `trellis`/`TrellisImageTo3DPipeline`; the **repo** ships `hi3dgen`/`Hi3DGenPipeline` |
 | 2 | `import xformers` | Sparse attention hard-imports it; `ATTN_BACKEND=sdpa` is silently ignored there |
 | 3 | `cumm` ninja build | cumm misdetects the wheel as an editable install |
-| 4 | nothing ran | **A bug in the driver script itself**: a patch inserted a `def` mid-body, so `install()` returned before the git clone |
+| 4 | nothing ran | **My own bug**: a patch inserted a `def` mid-body, so `install()` returned before the git clone |
 | 5 | `cumm` ninja build | Same as 3, still undiagnosed at that point |
 | 6 | `import trimesh` | numpy half-loaded: torch imported in-process *before* the numpy downgrade landed |
 | 7 | every asset | `weights/BiRefNet` missing: the repo snapshots weights LOCALLY and loads by relative path |
@@ -447,6 +469,11 @@ the tie is declared.
 
 ## MCP `execute_luau` times out: work the list IN ORDER (2026-08-26)
 
+> **Steps 2-3 are for the retired third-party `robloxstudio-mcp` (node server, ports).** On the
+> official Roblox Studio MCP there is no node server to kill: check `list_roblox_studios`, close
+> a second Studio if one was spawned, and restart Studio for a dead connection. Steps
+> 1 and 4 still apply.
+
 Every one of these has actually happened, and the error text is identical in all
 of them: `Studio plugin connection timeout`. It names the plugin, which is
 misleading in three cases out of four.
@@ -470,3 +497,58 @@ misleading in three cases out of four.
    execution until it is cleared.
 
 The whole sequence is cheap. Steps 1 to 3 are three commands.
+
+---
+
+## 26. Parts of the model are see-through from one angle
+
+Roblox draws one side of a face only, so any boundary edge on a solid is a window
+through the world (2026-09-16: a playtester saw "transparent bits" in the
+environment). Five sources on one map:
+deleted backs, faces MOVED to another object, a gable infill narrower than its
+roof, `bmesh.ops.solidify` on a lone triangle (two skins and no rim), open-ended
+tubes. None shows in a render sheet. **Every generator asserts the mesh is closed
+before export** (an edge with fewer than two faces fails; write the check once and run it on every export); only alpha cards and overlay
+sheets may be open. Weld a solid's seams first, never a double-sided card. An open
+SHEET (terrain) is fine only if every face points up: flip any face with
+normal.z < 0 before export.
+
+## 27. A long prompt silently loses its framing - MEASURED
+
+Any CLIP text encoder (SD, SDXL, and FLUX's CLIP branch) takes **77 tokens** and
+drops the rest without an error; the negative prompt too. A 161-token icon prompt
+lost "ONE single object, plain flat grey background, no text" and every image came
+back a scene. Put the clauses that decide
+usability at the FRONT, keep prompts short, and refuse (not warn) over budget
+before spending GPU: estimate `words * 1.3 + commas + 2`, which errs about 20% high.
+`concept_image.py` splits every prompt into a head and a tail for this reason.
+
+## 28. A value read back after keying is the frame-1 value - MEASURED
+
+In a bpy build script, an operator (a glTF import, `view_layer.update()`) evaluates
+the scene and writes animated values back to the datablock at the current frame.
+Reading `ob.scale` or `ob.location` after keying gives that, not what you set: a
+"hide" keyed 0 -> 0 and figures shrank for 5 s instead of vanishing (2026-10-17).
+Once an object has keys, read values
+from its F-curves (`fc.evaluate(frame)`), never from the object.
+
+## 29. Roblox removes a mesh that looks rude ON ITS OWN
+
+Moderation judges every uploaded mesh alone, never the assembled creature
+(2026-12-08). It removed a horror monster's upper arm, a pale limb shaft with a
+ball at each end, which left a Community Standards strike on the uploading account
+and an invisible limb in the game. Make sure no piece could read as a penis; if one
+might, upload the creature as one model instead. Before uploading any limb, tail, tentacle, segment or other
+long rounded piece, look at that piece's own render and ask the question plainly.
+Never a shaft with rounded or knobbed ends, never two lumps beside a shaft's base;
+what passed: two thin bones with an open gap, angular joint blocks, bone thorns,
+grey rather than pink. If a piece cannot be clearly innocent alone, merge the
+creature into one mesh (separate meshes in one Model are still separate assets).
+
+## 30. A marking reads as a hate symbol
+
+Never paint four (or three) curled or hooked arms round a centre on any asset: a
+4-fold chiral pinwheel is the swastika's geometry, and a creature's peppermint
+swirl read as one (flagged as a ban risk, 2026-10-17). Use one spiral stripe,
+concentric rings, or straight wedges or stripes. The skill has no automatic
+symbol audit, so look at all six sides of every new paint job.

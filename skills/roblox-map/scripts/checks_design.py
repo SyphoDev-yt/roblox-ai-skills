@@ -325,9 +325,6 @@ def p16_enclosure(m, r, Check, PASS, FAIL, WARN, INFO, step=4.0, min_h=None):
 
     bars = [b for b in m.boxes if b.meta.get("barrier")]
     if not bars:
-        # An open map is legitimate (a sky arena where falling off IS the
-        # ring-out), but only when the spec says so, with a reason - never by
-        # silence. P16 prints the reason so the exemption is never hidden.
         why = m.source.get("open_edges")
         if why:
             return Check("P16", "Enclosure", INFO, f"open edges by declaration: {why}")
@@ -348,10 +345,22 @@ def p16_enclosure(m, r, Check, PASS, FAIL, WARN, INFO, step=4.0, min_h=None):
         return False
 
     gaps, total = [], 0
-    edges = ([(x, z0) for x in _frange(x0, x1, step)]
-             + [(x, z1) for x in _frange(x0, x1, step)]
-             + [(x0, z) for z in _frange(z0, z1, step)]
-             + [(x1, z) for z in _frange(z0, z1, step)])
+    # A ROUND MAP WALKS ITS RING, NOT ITS BOUNDING SQUARE:
+    # a groves map is sealed by a 48-box ring at r=225 inside square bounds of +-235, and the
+    # square walk reported 472/472 "gaps" in empty corners nobody can reach. `volume.circle`
+    # ({"centre": [x, z], "radius": R}) declares the outline; the walk samples that circle.
+    circ = (m.source.get("volume") or {}).get("circle")
+    if circ:
+        ccx, ccz = circ.get("centre", [0, 0])
+        rad = float(circ["radius"])
+        n_s = max(16, int(2 * math.pi * rad / step))
+        edges = [(ccx + rad * math.cos(2 * math.pi * k / n_s), ccz + rad * math.sin(2 * math.pi * k / n_s))
+                 for k in range(n_s)]
+    else:
+        edges = ([(x, z0) for x in _frange(x0, x1, step)]
+                 + [(x, z1) for x in _frange(x0, x1, step)]
+                 + [(x0, z) for z in _frange(z0, z1, step)]
+                 + [(x1, z) for z in _frange(z0, z1, step)])
     for px, pz in edges:
         total += 1
         if not covered(px, pz):

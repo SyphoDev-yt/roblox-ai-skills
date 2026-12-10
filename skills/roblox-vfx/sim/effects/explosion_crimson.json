@@ -1,6 +1,6 @@
 {
  "name": "CrimsonDetonation",
- "note": "Original sky-circle detonation (R = 90 studs) on the measured KonoSuba skeleton: stacked circles, calm wide cut, point -> star -> ring, 1-frame flash, measured growth curve, squash + shock rings, held whiteout, cooling grade, burn, mushroom, embers. All textures and meshes are ours.",
+ "note": "Original sky-circle detonation (R = 90 studs) on the measured anime explosion skeleton: stacked circles, calm wide cut, point -> star -> ring, 1-frame flash, measured growth curve, squash + shock rings, held whiteout, cooling grade, burn, mushroom, embers. All textures and meshes are ours.",
  "duration": 14.5,
  "seed": 11,
  "camera": {

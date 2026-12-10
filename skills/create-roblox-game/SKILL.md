@@ -1,27 +1,37 @@
 ---
 name: create-roblox-game
-description: Take a Roblox game from a genre to something built, assembled, playable and published, ONE SECTION PER SESSION - research and plan, code, art, animation and sound, playtest, publish - with a HANDOFF.md between sessions so the chat can be cleared after each approved section. Drives the whole toolchain - market research, a design contract, the code project, map, meshes, textures, UI, animation, VFX and sound, then assembly in Studio, playtest and publish. This is the FRONT DOOR: it owns research, design and assembly itself and delegates each asset stage to the skill that already proves that stage. Use whenever the user wants a Roblox game made, built, started or prototyped, says "make me a game" or names a genre to build (incremental, battlegrounds, ...), asks to "complete the research and plan stage" or any other stage, says "continue with the development of the <genre> game", approves a finished stage ("approved", "looks good"), or asks what is still missing before a game can be built.
+description: Take a Roblox game from a genre to something built, assembled, playable and published - research and plan, code, art, animation and sound, playtest, publish - in six sections. By default a build runs all six end to end with no approval stops; for people who want to stop and check between sections, it can run ONE SECTION PER SESSION with a HANDOFF.md between sessions so the chat can be cleared after each approved section. Drives the whole toolchain - market research, a design contract, the code project, map, meshes, textures, UI, animation, VFX and sound, then assembly in Studio, playtest and publish. This is the FRONT DOOR: it owns research, design and assembly itself and delegates each asset stage to the skill that already proves that stage. Use whenever the user wants a Roblox game made, built, started or prototyped, says "make me a game" or names a genre to build (incremental, battlegrounds, ...), asks to "complete the research and plan stage" or any other stage, says "continue with the development of the <genre> game", approves a finished section ("approved", "looks good"), or asks what is still missing before a game can be built.
 ---
 
 # Make a Roblox game, end to end
-
-> **KAGGLE IS OFF (2026-10-19). Do not use it for any stage.** Its terms only allow
-> personal, non-commercial, ML/data-science use, and running these skills' GPU
-> stages there got the author's account banned for "resource abuse". Never make a
-> second Kaggle account either. See the notice at the top of `roblox-3d-model`
-> for the routes to use instead.
 
 > **First time on this machine?** Read `LOCAL.md` in this folder. If it does not exist, run the
 > `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
 > `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
 
-## START HERE. EVERY RUN IS ONE SECTION PER SESSION. THIS IS THE DEFAULT.
+> **Do not use Kaggle for any stage.** Its terms only allow personal, non-commercial,
+> ML/data-science use, and running GPU stages like these there gets accounts banned for
+> "resource abuse". See the notice at the top of `roblox-3d-model` for the routes to use
+> instead.
 
-A game is built in six sections. You approve each one, then **clear the chat**
-before the next. So the first thing the agent does, before reading further, is
-map the prompt to a command and run it:
+## START HERE. A BUILD RUNS END TO END, OR ONE SECTION PER SESSION IF YOU WANT TO CHECK EACH ONE.
 
-| You say | The agent runs first |
+**First decide which kind of build this is.** By default, the user's go-ahead IS the
+one-shot request: build the whole game in one run, with no approval stop after each
+section and no "clear the chat" handoff. Still work through the six sections in order
+(the loop is played before art), pass each `section.py close N` gate and carry
+straight on, keep `HANDOFF.md` current so a compacted context can resume, save the
+place to Roblox as work lands, and ask only real blockers: credentials, creating the
+universe or place, publishing.
+
+**Section mode** is for people who want to stop and check between sections, or whose
+usage limit will not carry the whole pipeline in one session. Use it when the user
+asks for it ("one section at a time", "stop after each stage", "let me check each
+part") or prompts a single stage. The user checks each section, approves it, and
+**clears the chat** before the next. The first thing you do is map the prompt to a
+command and run it:
+
+| The user says | You run first |
 |---|---|
 | "complete the research and plan stage" (optionally naming a genre) | `section.py brief "research and plan"` - a NEW game, section 1 |
 | "complete the <art / code / sound / ...> stage" | `section.py resume --game "<words from the prompt>" --expect <that section>` |
@@ -33,9 +43,6 @@ game from the words alone (genre, title, folder name), reads out `HANDOFF.md`,
 and prints the next section's scope, exit gate and rules. **Read `HANDOFF.md` in
 full before any work.** Do one section, pass `section.py close N`, stop, and ask
 for approval. Never start the next section in the same session.
-
-**The only way to get a one-shot, whole-game run is the user asking for one
-explicitly** ("build the whole game in one go"). Anything else is section mode.
 
 ---
 
@@ -50,9 +57,9 @@ prompt
  2 design       -> design/game.json      THE CONTRACT
  2a game plan   -> game.json plan         23 sections, answered OR declined
  2b asset plan  -> game.json asset_plan   WHAT THE GAME NEEDS, per entity
- 3 code         roblox-code              scaffold + four gates
- 4 map          roblox-map               proven greybox/terrain layout (spec, plan, prover)
- 5 meshes       roblox-3d-model          + roblox-texture-gen for colour
+ 3 code         roblox-code              scaffold + check.py gates
+ 4 map          roblox-map               blockout, reuse first, prover + contract
+ 5 meshes       roblox-3d-model          route by shape class, paint, install
  6 ui           roblox-ui
  7 animation    roblox-animation
  8 vfx          roblox-vfx
@@ -63,67 +70,68 @@ prompt
  12 publish     Open Cloud
 ```
 
-**What the map and VFX stages are in this pack.** The map stage produces a
-proven greybox/terrain layout: a spec, a plan image, the reachability prover
-and the emitted build. It does not dress the map. Props (trees, rocks,
-furniture, scenery) come from your own models or from the `roblox-3d-model`
-skill, and "every prop is a real mesh, not a stack of primitive parts" is a
-check you make at stage 9b. The VFX stage is harvest-only: effects come from a
-library you build yourself by harvesting free Creator Store VFX packs you took
-into your own account with `roblox-vfx`. No effects ship with the pack, so
-if your library is empty the first step of the VFX stage is to harvest a pack
-(see the `roblox-vfx` skill), not to hand-write emitters.
+**Going PUBLIC (a playtest or launch with real players), not just finishing the
+prototype?** Before stage 12, run the `roblox-liveops` skill, stages 0, 1, 3 and 5:
+onboarding and progression funnels with a wiring gate, a fresh-player pace sim,
+the feedback mailbox, and the StoreNames guard so a test place can never touch
+live saves. Add stage 4 (shop + economy guard) if it launches with a shop, pass
+`liveops.py check --release`, then the publish and compliance checklist
+(`references/publish-checklist.md`: content-ratings questionnaire, text filtering,
+paid-random odds, no in-game links, settings; verdict READY / NOT READY), and
+publish to the test place first. After launch,
+`roblox-game-health` is the check. This skill's prototype rule ("one core loop,
+no shop, no datastore") is unchanged; liveops is what comes after it.
 
 Stages 4 to 9 are the asset block: mutually independent, all downstream of the
-contract. They are the only part that may be parallelised, and as of 2026-09-02
-they ARE, by default - one `roblox-asset-*` worker each. See "Fan out the asset
-block" under Running it for the measurement that changed this.
+contract. They are the only part that may be parallelised, and they ARE, by
+default - one `roblox-asset-*` worker each. See "Fan out the asset block" under
+Running it for the measurement that made this the default.
 
 Everything else is single-threaded. Stages 10 to 12 by law, because the DataModel
-is single shared mutable state and this project has already lost a day to that
-twice. Stages 0 to 2b because they are the design judgment the whole run depends on. And stage 9b because a defect at the seam between two stages is
-invisible to both of the workers that produced them.
+is single shared mutable state and a build has already lost a day to that
+twice. Stages 0 to 2b because they are the design judgment, which is the part a
+worker should never decide. And stage 9b because a defect at the seam between two
+stages is invisible to both of the workers that produced them.
 
 ---
 
 ## SECTION MODE IN DETAIL
 
-**The build is not a one-shot.** A 5-hour Claude Code usage limit cannot carry
-the whole pipeline, so it is prompted in six sections: you approve each one, then
-**clear the session** before the next. You may say "stage"; the script says
-"section"; they are the same thing.
+In section mode the user prompts the pipeline in six sections, checks each one,
+approves it, and **clears the session** before the next. A build that is not in
+section mode uses the same sections inside one run, without the stops (see START
+HERE). The user may say "stage"; the script says "section"; they are the same thing.
 
 | Section | Pipeline stages | Suggested budget |
 |---|---|---|
 | 1 Research and design | 0 preflight, 1 research, 2 design, 2a plan, 2b asset plan | 45 min |
 | 2 Code and the playable loop | 3 code, 4 map **blockout**, play the loop on placeholder art | 1.5 h |
-| 3 World and visuals | 4 map (full proven layout), 5 meshes + colour + materials, 6 ui | 1 h |
+| 3 World and visuals | 4 map (full), 5 meshes + colour + materials, 6 ui | 1 h |
 | 4 Motion and sound | 7 animation, 8 vfx, 9 sfx | 1 h |
 | 5 Assembly and playtest | 9b integration, 10 assembly, 10b wiring, 11 playtest + self-correction | 45 min |
 | 6 Publish | 12 publish, live-server check | 15 min |
 
-The blockout rides with code because the loop is played before art is built;
-the full map rides with the other visual assets; VFX rides with motion and sound.
+The blockout rides with code because the loop is played before art is built; the
+real map rides with the other visual assets; VFX rides with motion and sound.
 
 **Everything is in one script, so none of it depends on this paragraph being read:**
 
 ```bash
 S=~/.claude/skills/create-roblox-game/scripts/section.py
-python $S brief "research and plan"    # a number or the stage's words: scope, exit gate, rules
+python $S brief "research and plan"    # a number or the user's words: scope, exit gate, rules
 python $S resume --game "<prompt words>"   # FIRST command of every later session
 python $S resume --game "<words>" --expect N   # refuses if N is not the next section
 python $S handoff N --dir <game> [--ledger <run dir>]   # HANDOFF.md skeleton
 python $S close N --dir <game>         # the gate. Stop only after it passes
-python $S approve N --dir <game>       # you approved: safe to clear the chat
+python $S approve N --dir <game>       # the user approved: safe to clear the chat
 ```
 
-Every game that has had a handoff is recorded in
-`.section-games.json` inside your games folder (`ROBLOX_GAMES_HOME`, default
-`~/Projects/Roblox-Games`; set it in `LOCAL.md`), so `resume --game` finds it even
-when the game's own folder lives elsewhere. With no matching words and more than one
-unfinished game it refuses rather than guess. `close` clears any earlier approval
-(a re-close after changes needs a fresh one), and a `resume` after an unapproved
-close records the approval as implied by continuing.
+Every game that has had a handoff is recorded in `.section-games.json` in your games
+folder (`ROBLOX_GAMES_HOME`, default `~/Projects/Roblox-Games`; see `LOCAL.md`), so
+`resume --game` finds it even when its folder lives elsewhere. With no matching words
+and more than one unfinished game it refuses rather than guess. `close` clears any
+earlier approval (a re-close after changes needs a fresh one), and a `resume` after an
+unapproved close records the approval as implied by continuing.
 
 `close` refuses while any `TODO:` survives in `HANDOFF.md`, while this section's
 ledger stages are not bracketed, while the stages it owns are not `done` with
@@ -133,39 +141,73 @@ for 5, recorded publish ids for 6). Earlier handoffs are archived to
 `design/handoffs/`, never overwritten, because section 5 still needs section 1's
 reasons.
 
+**A game can add work to a section, and carry an instruction forward, through
+game.json - both enforced by `section.py`** (added for a game whose cutscenes had no
+pipeline stage): a stage with `"section": N` must be `done` with its artifact before
+`close N` passes (`validate.py` knows the `cutscene` stage's manifest), and
+`handoff_carry: [{heading, file, through_section}]` makes `handoff` paste a block in
+and `close` refuse a handoff where it is missing or edited.
+
 **What section mode changes in this skill, and what it does not:**
 
 - **The first rule below still holds, scoped to the section.** Inside a section
   you do not stop, summarise or check in. The one new stopping point is
   `section.py close N` passing. Then you stop, and you do not start the next
   section even with budget left.
-- **Stay inside Claude Code and Roblox Studio.** These are the working rules of a
-  section, so the run must never need them broken: no browser-driving tools and no
+- **Stay inside Claude Code and Roblox Studio.** No browser-driving tools and no
   web-GUI generators (WebSearch and WebFetch are fine), never ask the user to leave
   Claude Code or Studio, and **never ask the user to enter anything in Studio by
-  hand.** Screen access is for Studio only. The free asks are Play/Stop,
-  Publish, approving a tool call, restarting a stuck MCP, and anything purely
-  mechanical nothing of yours can reach.
-- **Never offer options.** Choosing between them is an intervention under the
-  project's protocol. Decide, and say why.
-- **The genre is fixed when the prompt names one.** A named genre ("an
-  incremental game", "a battlegrounds game") is the brief and is not an
-  intervention. Research THAT genre and make every call inside it yourself:
-  theme, twist, core loop, scope. Only when no genre is named do you pick one.
-  One game folder and one ledger run per game.
+  hand.** Never take their screen either (see NO SCREEN TAKEOVER below). The free
+  asks are Play/Stop, Rojo Connect, Save to Roblox, Publish, approving a tool
+  call, restarting a stuck MCP, and anything purely mechanical nothing of yours
+  can reach.
+- **Ship the verified-by-numbers result.** Name what is unproven in one line and
+  move on rather than pressing the user for extra playtests; the automated gates
+  still run, and the user can fix small defects as they review.
+- **Never offer options.** Choosing between them is an intervention in the run.
+  Decide, and say why.
+- **When the prompt names a genre, that genre is fixed.** Research THAT genre and
+  make every call inside it yourself: theme, twist, core loop, scope. Only when no
+  genre is named do you pick one. One game folder and one ledger run per game.
 - **Log interventions as they happen** with `run_log.py event --kind
   intervention`. Approving a section is free. Changes the user asks for that name
   WHAT is wrong count; make them, log it, update `HANDOFF.md`, close again.
-- **The user's approval ("approved", "yes that's all good") is the gate.** Run
-  `section.py approve N`, tell the user it is safe to clear the chat and what to
-  say next, and do nothing else.
+- **SUMMARY FIRST, THEN THE APPROVAL QUESTION.** When `close N` passes, the next thing
+  the user reads is a full summary in the chat: what was built, what was played or
+  measured and the result, every defect found and how it was fixed, what is unproven,
+  and where `HANDOFF.md` is. Only then ask for approval. An approval question (a
+  prompt, a button, a next-step box) with no summary above it is a defect.
+- **"Approved" / "looks good" is the approval.** Run `section.py approve N`, tell
+  the user it is safe to clear the chat and what to say next, and do nothing else.
+  Any prompt you hand them names the game, never a directory path or a username:
+  `resume --game` finds the folder.
 - **The ledger is initialised once, in section 1.** `run_log.py init` refuses an
   existing run, and its default `--dir` is relative to the working directory, so
   every later call passes the absolute `--dir` and `--run` from `HANDOFF.md`.
-- **Screen access is asked for at the start of EVERY session**, not once per run.
-  A grant does not survive a cleared session.
-- **Save the place at every section close.** A crash between sessions is the
-  same loss as a crash mid-run.
+- **A Studio place open with the game's name IS the game's place.** At every section
+  start, `list_roblox_studios` and match names against the game; if one matches,
+  `rojo serve` and Connect into THAT place (delete its template Baseplate and
+  SpawnLocation), record its ids in `HANDOFF.md` and `game.json` `publish`, and never
+  build a separate local `.rbxl` beside it. Give each game its own `rojo serve --port`
+  (recorded in `HANDOFF.md`) and Rojo 7.6.1 or later: 7.4.1 fails against the current
+  Studio plugin on Content values.
+- **Never rebuild-and-reopen Studio to test, and never work from a local `.rbxl`
+  copy.** Reopening loses unsaved work, and two copies drift. One Studio window per
+  game, reused: push edits into the open place (Rojo, or `execute_luau` in Edit for
+  script Source and templates) and check layouts headlessly. `reload_place.py` (rojo
+  build plus launching Studio on the file, no click) is only for creating the first
+  place of a game that has none, never for iterating. If nobody can press Rojo
+  Connect (for example the user is away from the PC), push through `execute_luau`, or
+  the Open Cloud private Model + `InsertService:LoadAsset` route.
+- **A bot playtest is worth its 16 minutes.** On one physics game the edit-mode gates
+  were green while half of all flings left the map and a stuck dummy froze the town.
+  Only a long unattended session found them. Build the debug seam and a player-shaped
+  bot in section 2.
+- **Save the place to Roblox at every section close** (`save_place`, or ask the user
+  for File > Save to Roblox; confirm with Open Cloud `updateTime`, `mcp.md` 5b). Never
+  File > Download a Copy as well: the cloud save is the save of record. An unsaved
+  session reverts to the last published version when Studio closes, so at each
+  session start check that the last install is still there.
 - **Fan-out is allowed inside sections 3 and 4**, and every worker is fanned in
   and its manifest checked before `close`. A worker still running when the
   session is cleared is a lost stage.
@@ -184,7 +226,7 @@ end to end, the only correct next action is to keep building it.**
 
 Written 2026-09-09 because a run stopped SIX TIMES with the game unplayable,
 each time with a tidy account of what had been fixed, and each time the user had
-to ask why it had stopped. Every one of those stops felt justified from
+to say "why are you stopping". Every one of those stops felt justified from
 inside the run - a stage had landed, a hard bug had been diagnosed, a budget
 looked tight. From outside, the deliverable was an unfinished game and a
 paragraph about it.
@@ -247,9 +289,27 @@ strands it.
 
 ## Read this before promising anything
 
+**Before the research and plan stage of any new game, read
+`references/lessons_from_a_launch.md`.** It holds what the first live days of a
+launched creature-collection game taught:
+- the first 2 minutes decide everything;
+- read the raw save rows before fixing a funnel step;
+- show a day-2 hook in session 1;
+- ads amplify the onboarding and are judged on cost per play;
+- the technical traps that cost real time.
+
+The plan must answer its checklist: a minute-0-to-5 script, a day-2 hook and liveops on day 1.
+
+For the market read, use the **roblox-market-research** skill: `market_scan.py` (it supersedes
+this skill's own `market_stats.py`) and its **step 3b**, the deep scan plus `lifecycle.py`.
+The rule: read every matching row, and pitch only an INFANCY or early-GROWTH
+niche. A genre the user named stays fixed; the rule governs the twist, theme and sub-niche
+chosen inside it. Then run **game-feasibility**: its scorecard, saved in `design/`, names every
+weak dimension the plan must answer. Commands: `references/pipeline.md`, stage 1.
+
 **The run is not done when the gates are green. It is done when every fighter,
-weapon, move, effect, screen and sound has been exercised in a TWO-PLAYER
-playtest and the result written down.** See "NOTHING SHIPS UNTESTED" below - it
+weapon, move, effect, screen and sound has been exercised in play, with a second
+player (a scripted stand-in by default, stage 11), and the result written down.** See "NOTHING SHIPS UNTESTED" below - it
 is a filled-in matrix in `HANDOVER.md`, not a feeling, and a row that could not
 be tested says UNTESTED rather than nothing.
 
@@ -257,29 +317,33 @@ Checked live on 2026-08-30, not remembered:
 
 | Stage | State |
 |---|---|
-| research, design, code, map, ui, sfx, vfx, assembly | **Ready.** Every one has proven tooling. The vfx stage needs a harvested library of your own (see below) |
-| animation | Ready. `RegisterKeyframeSequence` ids are session-local, and that is ACCEPTED: you right-click and save the animations at the end. A game testable in Studio counts as created, so this is not a blocker |
-| meshes | Ready end to end, upload included - proven 2026-08-26 with a cow and a pig, painted and uploaded. ~102 GPU-s per asset (measured on Kaggle, now OFF). Upload as `Model` never `Mesh`, texture as `Image` never `Decal` |
+| research, design, code, map, ui, sfx, vfx, assembly | **Ready.** Every one has proven tooling |
+| animation | Ready. `RegisterKeyframeSequence` ids are session-local: fine for Studio testing, dead in a real server. Before publish, `upload_animation.py` uploads them headless (`anim_group_upload.py` for a group game). Never ask for a right-click "Save to Roblox" |
+| meshes | Ready, routed by shape class: reuse the game's own models first, then every model built in headless Blender (creature route, bpy component builds for hard surface, bpy foliage; the Hugging Face Space and Kiln are optional), hair via a hair skill if you have one. Upload as `Model` never `Mesh`, texture as `Image` never `Decal`, then `install_templates.py` |
 | meshes: colour | **Ready. PAINT it** (`paint_texture.py`), which is exact because there is no camera to align. The older concept-*projection* route is the broken one and is only for assets that need the concept's actual markings |
-| meshes: Kaggle | **OFF (2026-10-19). Do not use.** Its terms ban this use; see the notice in roblox-3d-model |
-| playtest | **Studio's built-in MCP does have working play-mode tools.** The play-mode wall measured on this project belongs to the *third-party* server. See `references/mcp.md` - switch servers before build day |
-| publish | `ROBLOX_API_KEY` authenticates. The universe and place are **yours to mint by hand**, once, which the pipeline's own rules already count as a free intervention |
+| meshes: Kaggle | **Do not use.** Its terms ban this use; see the notice in roblox-3d-model |
+| playtest | **Studio's built-in MCP does have working play-mode tools.** The play-mode wall measured on earlier builds belongs to the *third-party* server. See `references/mcp.md` - switch servers before the run |
+| publish | `ROBLOX_API_KEY` authenticates. The universe and place are **the user's to create by hand**, once, which the ledger's rules count as a free intervention |
 
 So: **the pipeline is ready end to end**, with one human action at the start
-(mint the universe and place) and one at the end (press publish, invite people).
-Nothing in between needs a human: a dropped MCP link, a duplicated server or a
-crashed Studio are all repaired from the screen by the run itself. See
-`references/recovery.md`.
+(create the universe and place) and one at the end (press publish, invite people).
+Nothing in between needs a human: a dropped MCP link or a duplicated server is
+repaired by script (`scripts/recover_mcp.py`), and a click only the screen can make
+is a one-line ask, never a screen takeover. See `references/recovery.md`.
 
-**The one prerequisite for that: the place must be SAVED TO DISK before the run
-starts and re-saved at every stage boundary.** An unsaved `Place1` at `placeId 0`
-cannot be reopened after a crash, and everything in it is gone.
+**The one prerequisite for that: the game has a Roblox place before the run
+starts and it is saved to Roblox at every stage boundary** (`save_place`; never a
+downloaded local copy). An unsaved `Place1` at `placeId 0` cannot be reopened
+after a crash, and an unsaved session on a cloud place reverts to the last
+published version when Studio closes. Keep every install re-runnable from files,
+so a lost install is one run to restore.
 
-Reading the RUNNING game: the built-in MCP's `execute_luau` runs in the Edit
-DataModel by default, which is separate from the game. During Play, target the
-game's own DataModels instead with `scripts/studio_mcp.py luau --dm Server` (or
-`--dm Client`). Still print from game code and collect it with
-`get_console_output`: a log survives a crash and a probe does not.
+Answered 2026-10-07 (measured, built-in server): `execute_luau` with
+`datamodel_type: "Server"` or `"Client"` DOES read the running game's instances,
+attributes, HUD text and LogService. Its `require` is a separate copy, so module
+state (Knit services) is out of reach; use a Studio-only BindableFunction or an
+attribute-driven service as the seam (`references/mcp.md` rule 5). Printing from
+game code and collecting with `get_console_output` is still the cheapest channel.
 
 Run the check rather than trusting this table, because the table ages:
 
@@ -292,7 +356,7 @@ python ~/.claude/skills/create-roblox-game/scripts/preflight.py
 ## The contract is the whole design
 
 ```bash
-python ~/.claude/skills/create-roblox-game/scripts/new_game.py "My Game" --dir <your games folder>/MyGame
+python ~/.claude/skills/create-roblox-game/scripts/new_game.py "Coin Dash" --dir ~/Projects/Roblox-Games/CoinDash
 ```
 
 That lays down the `roblox-code` scaffold (by calling that skill's own
@@ -325,7 +389,7 @@ artifact is not on disk. Tested: it catches the lie.
 
 **One core loop.** No progression, no shop, no datastore. `out_of_scope` is a
 required field precisely so someone has to write down what they are not
-building. Scope creep is the named risk on this project.
+building. Scope creep is the named risk on every build.
 
 **Tier 2 first, and the fallback is pre-authorised.** Attempt the ambitious path,
 let it fail, drop to the fallback without asking. An agent stopping to ask
@@ -353,22 +417,22 @@ works, the round starts and ends. Only then do stages 5-9 run.** Placeholder
 parts are the correct look for that playtest.
 
 **"Every stage runs" and "the loop is played first" are not in conflict, and
-confusing them cost one project most of its budget.** That game was scoped as
-full V1, all stages, at the user's explicit instruction - and the agent wrongly read that
+confusing them cost one build most of its budget.** A herding game was scoped as
+full V1, all stages, at the user's explicit instruction - and I wrongly read that
 instruction as dictating ORDER as well as SCOPE. So meshes, textures, animations,
 VFX, SFX and UI art were all built against a loop nobody had ever played. When it
 was finally played, the flock spawned behind the camera and four HUD labels were
 bound to nothing. Both are ten-minute findings in hour one. Both were found in
 week two, after everything expensive had been built on top of them.
 
-The project's own design doc had mandated a grey-box prototype first, for exactly this
+That project's own PRD had mandated a grey-box prototype first, for exactly this
 reason. **If the user overrules the prototype, that changes what gets built, not
 what order it gets built in - and if you think it changes the order, say so and
 let them decide, because they are choosing on your framing.**
 
 Cost, not taste, is the argument here. Art built on an unverified loop is art
 that may have to be rebuilt, and rebuilding is the most expensive thing a run
-does. Five artifacts on this project were built complete and then discarded.
+does. Five artifacts on that build were built complete and then discarded.
 
 ### A TOOL YOU WRITE DURING A RUN BELONGS TO THE SKILL, NOT TO THE PROJECT.
 
@@ -376,12 +440,11 @@ does. Five artifacts on this project were built complete and then discarded.
 copied into the owning skill's `scripts/`, parameterised so it takes paths as
 arguments. A tool left in `<project>/tools/` dies with the project.**
 
-Written after a user asked the obvious question: why had new tools not been
-baked into the skill? They were
-right, and the gap was in this file: nothing said where a new tool goes,
+Written 2026-09-09 after the user asked the obvious question: why were the tools
+not being baked into the skill? They were right, and the gap was in this file: nothing said where a new tool goes,
 so every one of them was written to solve today's problem in today's project and
 left there. That run produced eight genuinely reusable scripts - a skinned
-quadruped exporter, a map mesh bake, a Rojo-safe rbxmx bake, a
+quadruped exporter, a cartoony map dressing generator, a Rojo-safe rbxmx bake, a
 dead-label gate proven to catch its own defect - and every one of them was
 sitting in an abandoned project's `tools/` directory. The next run would have
 rebuilt them from scratch, badly, exactly as they were built badly the first time.
@@ -394,9 +457,12 @@ file*, and a project file satisfies that. This is the missing half.
 | Kind of tool | Home |
 |---|---|
 | Blender, mesh generation, rigging, export, upload | `roblox-3d-model/scripts/` |
-| Map layout, provers, rbxmx baking | `roblox-map/scripts/` |
+| Blender stills, thumbnails, hair, face decals | the matching skill's `scripts/` if you have one, else `roblox-3d-model/scripts/` |
+| Map geometry, dressing, provers, rbxmx baking | `roblox-map/scripts/` |
 | GUI emitters and UI gates | `roblox-ui/scripts/` |
 | Animation authoring and pose verification | `roblox-animation/scripts/` |
+| VFX builders, textures, meshes, kits and gates | `roblox-vfx/sim/` and `roblox-vfx/scripts/` |
+| Cutscene engine and timelines | `roblox-cutscene/scripts/` |
 | Contract, stage gates, orchestration, recovery | `create-roblox-game/scripts/` |
 
 **Three conditions on the promotion, or it is not worth doing:**
@@ -441,7 +507,7 @@ broken in four ways at once. Every one of the four is the SAME failure:
 | what was asked for | what shipped | the artifact that existed and was used by nothing |
 |---|---|---|
 | sheep, wolves, a dog | a stack of 19 **boxes** each | painted, decimated, normal-baked GLBs on disk |
-| map props (trees, rocks) | **primitive parts** - a tree was a brown box with green boxes on top | the whole mesh pipeline, wired to the creatures but never to the map's props |
+| a dressed map | the kit's **part primitives** - a tree was a brown box with green boxes on top | the whole mesh pipeline, wired to the creatures but never to the map |
 | a live HUD | four labels rendering `--` forever | a `Loadout` remote that did not exist; a roster with no `frozen` flag |
 
 Every gate passed on all three. `rojo build`, 53 specs, `selene`, `stylua`,
@@ -509,46 +575,52 @@ So:
   this one already was.
 - If a stage genuinely cannot run on this machine - no GPU quota, no rig, an API
   that is down - that is an `external` debt with a named blocker, recorded with
-  `roblox-build-orchestrator/scripts/run_log.py event --kind fix --level external`. "I ran out of enthusiasm" is
+  `roblox-build-orchestrator/scripts/run_log.py event --kind fix --fixes <N> --level external --note "<blocker>"`
+  (plus the absolute `--dir` and `--run`). "I ran out of enthusiasm" is
   not a blocker, and neither is "the game already works without it".
 
 **And the fallback must be judged against the thing it replaces, not against
 nothing.** A parts-built sword looks fine in isolation and wrong the moment it is
 in a hand mid-swing. Which is the next rule.
 
-### ASK FOR SCREEN ACCESS IN THE FIRST MINUTE. NOT WHEN YOU ARE STUCK.
+### THE MAP AND ITS ART LIVE IN THE PLACE. WHAT EDIT MODE SHOWS IS THE GAME.
 
-**Stage 0 now includes one request, and it is the first thing the run does:**
+The map, terrain, lighting and every static mesh are real instances saved in the
+place, visible in Studio Edit mode. A generator is a TOOL run in Edit mode (then
+save); the server only finds the map and asserts it exists at boot. Only things
+that spawn are cloned at runtime, from templates that also live in the place.
+Blockout is a section 2 tool: by the end of section 3 no blockout part is visible
+in Edit mode, and art is never swapped onto blockout at server start.
 
-```
-request_access(apps=["Roblox Studio"],
-  reason="Play the game and watch it, which is the only way several whole
-          classes of defect are visible at all.")
-```
+**Art is done when it holds up by eye, not when counts pass.** Before closing
+section 3, take eye-level shots of the place (the hero spot, a street, each
+character front, back and side) and compare them side by side with the game's
+reference images; say plainly what still differs. One build's art closed on mesh
+counts, the prover and a bot run, and the user then found slab-wall shops and a
+character's tail on its front: the whole game looked wrong to a player's eye.
 
-Ask BEFORE research, before design, before anything. Two reasons, both measured
-on 2026-09-05/06:
+### NO SCREEN TAKEOVER. STUDIO WORK GOES THROUGH THE STUDIO MCP.
 
-1. **The consent card renders on the PC, not in the conversation.** A user
-driving the machine remotely could not see the card at all,
-so it could not be granted when it was finally needed. Asking at the start,
-while the user is still at the keyboard, is the only time the answer is reliable.
-2. **Asking late means asking after the damage.** That run reached "handover"
-   with the whole UI at the wrong scale, every ability rejected, weapons hanging
-   through the floor and four of eleven VFX called by nothing - and every gate
-   was green, because every gate ran in EDIT MODE. The first playtest found four
-   defects in ten minutes.
+The user may be working on the same PC while a build runs. Never use computer use, window
+fronting, Windows UI Automation (menu Expand/Invoke), SendKeys or
+SetForegroundWindow on Studio, never open extra Studio windows or clients, and do
+not ask for computer-use access either: find the scripted route. Studio MCP
+(`execute_luau`, `start_stop_play`, `screen_capture`, `get_console_output`,
+`save_place`), Open Cloud and files cover the run; a blank place is `rojo build`
+plus launching `RobloxStudioBeta.exe <file>`. The few things only the screen can do
+(Rojo Connect, a Server & Clients test, Save to Roblox when `save_place` fails) are
+a one-line ask. If the MCP's play control jams, say so, carry on with everything
+that does not need play, and mark the playtest not done.
 
-Granted once, it lasts the session. Then the run is genuinely unattended: it can
-play, look, and fix without another interruption. That is the point.
-
-**In section mode the session is cleared after every section, so ask again at
-the start of every section**, before `section.py resume`.
+**Studio etiquette, every time:** `get_studio_state` before every
+`start_stop_play`; stop any playtest you started as soon as your checks finish;
+never stop one you did not start; and after any Studio work leave the Edit camera
+`CameraType.Fixed`. Details and the camera fix: `references/mcp.md` rules 7-8.
 
 ### A SCREENSHOT CAN BE A STALE FRAME. PROVE IT IS FRESH BEFORE BELIEVING IT.
 
 **Studio's viewport can stop redrawing geometry while its chrome keeps updating,
-and `capture_screenshot` will hand you the frozen frame with no indication that
+and a screenshot (`screen_capture`; then the third-party `capture_screenshot`) will hand you the frozen frame with no indication that
 anything is wrong.** Measured 2026-09-09: three consecutive screenshots came back
 byte-identical - down to a stuck tooltip - across two camera moves and 897
 instances being created. Reading them as evidence produced a confident, wrong
@@ -584,26 +656,32 @@ has not been played has not been tested, no matter how green it is.
 
 **Stage 11 is not optional and not a formality. It has a method:**
 
-1. **Open Studio's Output panel FIRST** - `Window > Output`. It is readable off
-   the screen and it is the ONLY channel that reports the running game.
-   `get_playtest_output` returns `[]` with `isRunning: true`, and
-   `capture_screenshot` is edit-mode only. A whole afternoon went into guessing
+1. **Read the Output FIRST**, before the first playtest of a session:
+   `get_console_output` reads the running game's log, the cheapest complete
+   channel (`Window > Output` is the same log on screen; `execute_luau` on the
+   Server or Client DataModel reads live state, at seconds per call). On the old
+   third-party server it was the ONLY channel. A whole afternoon went into guessing
    from screenshots while one log line - `icons applied: 4` - had the answer.
-2. **Run a TWO-PLAYER test**, not a solo one: the Test tab's client count, then
-   Play. Solo cannot exercise a single hit, so combat, combos, ragdoll, the
-   parry and every hit-triggered effect are all untested by a solo run. A solo
-   round also hides round-flow bugs - one run had `alive == 1` ending the round
-   on its first tick, which rejected every ability, and it was invisible until
-   two players were in.
+2. **Cover the second player with a scripted stand-in, not a second client.** A
+   solo run cannot land a hit, so combat, combos, ragdoll, the parry and every
+   hit-triggered effect go untested, and it hides round-flow bugs (one run had
+   `alive == 1` ending the round on its first tick, rejecting every ability). But
+   a Server & Clients test opens extra Studio windows that take over the user's
+   screen. So: Core specs plus ONE playtest driven
+   through the Studio MCP, with a server-side stand-in player for anything that
+   needs two. A row the stand-in cannot cover is UNTESTED. A real two-client test
+   runs only when the user asks for one.
 3. **Capture FRAMES, not a screenshot.** `scripts/capture_frames.ps1` bursts the
    window to numbered PNGs; build a contact sheet and look at every frame. A
    still cannot show a swing, a trail that follows a blade, or a shockwave's
-   radius - those exist for a few frames. This is the same method used to judge any
-   motion, and it is the only way to judge animation and VFX in engine.
+   radius - those exist for a few frames. It is the only way to judge animation
+   and VFX in engine. **Do not bring Studio to the front or record the desktop**
+   unless the user asks: burst with in-Play `screen_capture` and read data first.
 4. **Strip the tester's avatar costume** before judging weapon placement. A
    Roblox avatar with a large layered outfit hides a 7-stud sword completely,
    and you will conclude the weapon is missing when it is attached correctly.
-5. **Make the capture prove it saw its subject.** A "Server & Clients" test runs
+5. **Make the capture prove it saw its subject** (a desktop capture is only for
+   when the user asks for one). A "Server & Clients" test runs
    FOUR Studio processes - editor, server, one per client - and they do not all
    have distinct titles. `Get-Process | Select -First 1` returned the EDITOR, a
    maximised window behind everything; `SetForegroundWindow` is then REFUSED by
@@ -613,10 +691,11 @@ has not been played has not been tested, no matter how green it is.
    `-TitleMatch`/`-Hwnd`, refuses to guess between matches, verifies it reached
    the foreground, aborts if it did not, and takes `-MoveTo` to get the window
    out from under an always-on-top panel.
-6. **Build the trace BEFORE you need it.** You cannot ask a running game a
-   question: `execute_luau` with `target: "server"` times out (the plugin lives
-   only in the edit DataModel), and the Studio command bar runs outside Knit, so
-   it cannot `GetService` anything. That left eight melee hits that visibly
+6. **Build the trace BEFORE you need it.** A running game answers only part of
+   a question: `execute_luau` on the Server DataModel reads instances and
+   attributes but not module state (its `require` is a separate copy, so Knit
+   reports "not started"), and the Studio command bar runs outside Knit too.
+   (On the old third-party server it could not even do that.) That left eight melee hits that visibly
    swung and did nothing, with no way to tell a rejected intent from a landed
    one - the client plays its swing animation on input, so the two look
    identical. Every gameplay service should carry a trace behind an attribute
@@ -628,15 +707,22 @@ has not been played has not been tested, no matter how green it is.
    the whole time; I was reading `Humanoid.Health`, which this game does not use
    - it keeps health in its own state service. Both players read a flat 100/100
    while their HUDs read 90/90 and dropped correctly. Prefer the end-to-end
-   check: tile the two client windows side by side and read the VICTIM's own
-   health bar. That measures the whole chain, and it cannot be measuring the
-   wrong field.
+   check: read the VICTIM's own health bar (the stand-in's state through
+   `execute_luau`, or the second client's HUD when the user runs a two-client test).
+   That measures the whole chain, and it cannot be measuring the wrong field.
+
+8. **Load Roblox's own skill for the thing you are measuring.** The Studio MCP
+   serves `rbx-*` skills with current procedures for runtime debugging
+   (`rbx-debug`: breakpoints, so a refused hit is a stopped thread you can read,
+   not a guess), profiling, device and network simulation and the receipt audit.
+   `list_roblox_skills`, then `get_roblox_skill` BEFORE acting. Which one when:
+   `roblox-code/references/roblox-official-skills.md`.
 
 ### NOTHING SHIPS UNTESTED. THE MATRIX IS THE GATE, NOT A SUGGESTION.
 
 **A run is not finished when the gates are green. It is finished when every
-element of the game has been exercised IN PLAY, with two players, and the result
-written down.** "It compiles", "it synced", "the asset exists" and "the same code
+element of the game has been exercised IN PLAY, with a second player (the
+scripted stand-in unless the user runs two clients), and the result written down.** "It compiles", "it synced", "the asset exists" and "the same code
 path works for the other one" are not results. Neither is a screenshot of the
 thing sitting still.
 
@@ -659,15 +745,27 @@ UNTESTED row must appear in the handover's own "not verified" list.**
 | every **VFX in the manifest** | seen firing, at the right place, at a size that does not blank the screen |
 | every **animation** | playing on a real character holding the real weapon, and the weapon carried the way the reference says that class is carried |
 | **locomotion, per playable character** | stand, walk, run, jump, land - **watching the LEGS**. An authored idle at `Idle` priority masks the default walk, and it breaks only the character it was authored for |
-| every **UI page** | run through `verify_ui.py` with nothing touching, nothing off-centre, and no frame drawing a box round its child |
-| every **UI screen** | open in play, every dynamic label showing a live value and not its mockup placeholder |
+| every **UI page** | run through `verify_ui.py` with nothing touching, nothing off-centre, no frame drawing a box round its child, nothing crossing its parent's outline, and the HUD under 20% of the screen; `verify_labels.py` and `verify_shown.py` green |
+| every **UI screen** | open in play, every dynamic label showing a live value and not its mockup placeholder; every button clicked by `instance_path` with `mouseButtonClick` (a down-wait-up can exceed the game's 0.35 s tap limit) and its `AbsolutePosition` read, so a list hiding rows above its canvas shows up |
+| every **cutscene** | watched frame by frame in play: skip wired, HUD and pages hidden over it, no shot with the camera inside a mesh (measure a mesh by its corners) |
 | every **sound role** | heard, or explicitly listed as unheard - nothing in this pipeline can hear |
 | the **round loop** | at least two full rounds, including the transition and the intermission |
 | **damage and elimination** | landed by one player on another and read off the VICTIM's own HUD |
+| every **developer product** | `rbx-process-receipt-misuse` audit run on the receipt code with no finding left, then a real purchase on the published test place (Studio receipts are mock) |
+| **performance** | `rbx-perf-profiling` MicroProfiler numbers from a 2-player round, and `rbx-scene-analysis` instance and memory counts, written down; no unexplained spike |
+| **UI on devices** | `rbx-device-simulator-lua` run on a phone, a tablet and a console layout, both orientations for phone |
+| **network** | `rbx-network-simulator` at 3G-like latency with packet loss: moves still land, no rubber-banding the player would notice |
+| **streaming** (big maps, or StreamingEnabled on) | `rbx-convert-to-streaming`'s anti-pattern checks clean |
+| every **NPC / bot** (`roblox-code/references/npc-ai.md`) | seen pathing round an obstacle and recovering when blocked or stuck; bots fill a round with one human and leave when a second joins; server frame time with the planned NPC count written down |
+| every **player-written text** others see (names, signs, nametags) | goes through `TextFilter`; a test string that must be filtered shows as hashes or the placeholder on the OTHER player's screen |
+| **game feel** (hit-stop, shake, flash) | felt on a landed hit, AND turned off by the settings page (shake 0, reduced flash on) with the hit still readable |
+| **camera** | follow / shoulder / lock-on each played; recoil returns with no aim drift after a burst; cutscene and VFX cameras hand back cleanly |
+| **input** | every action played on keyboard, a gamepad and touch (device simulator); menus reachable by gamepad selection |
+| **teleports** (lobby / round games) | a real lobby -> round -> lobby trip on the published test place, with a party of two |
 
 **Three rules about the matrix itself:**
 
-1. **"Same code path" is not evidence.** Two of the three fighters in one game
+1. **"Same code path" is not evidence.** Two of the three fighters in one fighting game
    shared one attach function with the third, and the shared function was
    correct - the bug was in a service that gated on the wrong thing, and it only
    appeared for a player in a state the tested fighter never reached.
@@ -812,7 +910,7 @@ check.** In EDIT mode, away from the map:
    read as a failure when only the HAND has to be covered;
 3. clone the real mesh, apply the real transform, and lay out several offsets
    and scales side by side in one shot;
-4. point the camera at them and `capture_screenshot`.
+4. point the camera at them and `screen_capture`.
 
 **Any proxy colour visible is a protrusion.** That is a pixel fact and nothing
 else in the pipeline can produce it: bounding-box containment cannot see a mesh
@@ -856,12 +954,13 @@ each frozen at a different time through one clip, each carrying the weapon welde
 by *the shipped grip code*, with a marker on the hand and the camera side-on.
 One screenshot shows the whole animation. It runs in about four seconds, needs no
 playtest, no round timer and no window juggling, and it can be re-run after every
-change to a constant. Build it once in your project (for example `src/server/Dev/PoseStrip.luau`); nothing in this pack ships one, so the numbers below are the spec.
+change to a constant. Write it once as a Studio-only module (for example
+`src/server/Dev/PoseStrip.luau`) and port it to every game with held items.
 
 ```lua
 require(SSS.Server.Dev.PoseStrip:Clone())({
-    weapon = "Glaive", clip = "M1_A", count = 6,     -- an animation
-    weapons = { "Katana", "Glaive" },                -- or all fighters, one pose
+    weapon = "TempestGlaive", clip = "M1_A", count = 6,     -- an animation
+    weapons = { "RoninKatana", "TempestGlaive" },           -- or all fighters, one pose
     sweep = { {1,0,0}, {3,0,0} },                           -- or candidate grips
     poseSweep = { { RightLowerArm = {90,0,0} }, ... },      -- or candidate stances
 })
@@ -897,7 +996,7 @@ Six things that make it work, each of which was a silent failure first:
 4. **Leave the weapon's TEXTURE ON while the grip is in question.** Flooding it
    with a colour separates a pale blade from a pale arm, and it is worth having
    as an option - but it also erases the only cue that says which end you are
-   holding. One flooded strip signed off a katana that a live playtest
+   holding. One fighting game's flooded strip signed off a katana that a live playtest
    then showed being held by the blade: a flooded sword looks identical either
    way round, a textured one has a red grip and a gold guard. Flood only for a
    silhouette question, never for a grip question.
@@ -913,7 +1012,7 @@ Six things that make it work, each of which was a silent failure first:
 
 **Which end is the handle.** Every candidate grip that puts the hand somewhere on
 the weapon's long axis scores a perfect `gripErr` - the line runs the whole
-length, and both ends are on it. One game shipped a katana held *by the blade,
+length, and both ends are on it. One fighting game shipped a katana held *by the blade,
 pommel in the air*, reading 0.017 studs of grip error the whole time.
 
 **Do not try to infer it from the shape. Two heuristics were tried and both
@@ -939,12 +1038,12 @@ the sword by the blade, so every silhouette compared was of the wrong object. It
 had to be redone from scratch.
 
 **The handle is not the bounding-box axis.** `MeshPart.CFrame` is the centre of
-the BOX. A glaive measured 0.99 x 8.60 x 3.02 - three studs deep only
+the BOX. The Tempest glaive measures 0.99 x 8.60 x 3.02 - three studs deep only
 because the axe head flares sideways at the top - and the shaft runs along one
 EDGE. Rays across it hit material only at local Z 0.75 to 0.91 along the grip,
 while at the blade end they span the full -1.36 to 1.36. Putting the hand on the
-box's centre axis put it **0.83 studs off the shaft**, which read exactly as "the
-character is not grabbing it" while every containment check passed. Probe for the handle's
+box's centre axis put it **0.83 studs off the shaft**, which read exactly as "he
+is not grabbing it" while every containment check passed. Probe for the handle's
 real lateral offset and slide the weld by it.
 
 ### DIRECTION FROM THE ANIMATOR. POSITION FROM THE MESH. NEVER A REST ANGLE IN CODE.
@@ -960,18 +1059,19 @@ The two halves of a grip fail differently and are fixed from different places.
 
 **A rest angle invented in code is the single most expensive mistake in this
 build.** It rotates the weapon in the HAND's frame, so every authored swing then
-renders with the blade somewhere the animator never put it: One game's glaive swung through `M1_A` with its head in the air while the Blender sheet for that
+renders with the blade somewhere the animator never put it: one game's glaive
+swung through `M1_A` with its head in the air while the Blender sheet for that
 same clip brings the head down, leading. It looked defensible - the weapon
 tracked the hand, the grip point was exact, the rest pose read well - and it
-quietly broke all eleven clips. The complaint it produces from a player is that the
-weapons do not rotate properly during the animations, and no amount of staring
+quietly broke all eleven clips. The complaint it produces from a player is *"the
+weapons don't rotate properly during the animations"*, and no amount of staring
 at the weld will find it, because the weld is not where the error is.
 
 **The derived rotation arrives rotated, and it is NOT the GLB importer.** That
 was three separate explanations on this project and all of them were wrong. It
 arrives rotated because the animation specs rotated the GRIP BONE by a different
-amount per weapon when they built each prop - one glaive spec used
-`grip_bone.rot = [0,0,0]` and the katana's `[-90,0,0]` - and that rotation is baked
+amount per weapon when they built each prop - the glaive spec used
+`grip_bone.rot = [0,0,0]` and its katana `[-90,0,0]` - and that rotation is baked
 into the derived matrix. **Carry `grip_bone.rot` through to the engine and undo
 exactly it.** One line, derived from data you already have, no per-weapon
 constant to verify, and it is the difference between a polearm carried head-up
@@ -980,7 +1080,7 @@ and one dragging its blade at the wielder's feet.
 **When the metric and the reference disagree, the reference wins.** The
 through-the-body count ranked a katana held straight out in front at 0 and the
 authored 45-degree low guard at 2. It is a good metric for "is the pole through
-the character's arm" and it is not a substitute for what the animator drew.
+his arm" and it is not a substitute for what the animator drew.
 
 ### LOOK UP HOW THE WEAPON IS REALLY HELD. BEFORE, NOT AFTER.
 
@@ -993,8 +1093,8 @@ person looking at your build will see it in one second.
 They are the reference for what the ANIMATOR intended, which is a different
 question, and if the weapon was authored wrong they will confirm the error. On
 this project the Blender sheet showed the glaive with its head down at the hip,
-the game matched the sheet exactly, and the verdict was that the polearm
-was completely upside down. It was. Both were.
+the game matched the sheet exactly, and the verdict was *"the scythe is literally
+completely upside down"*. It was. Both were.
 
 What to establish for each class, from actual references, before welding:
 
@@ -1036,7 +1136,8 @@ Two things make this cheap:
   the axis conversion and the import, and it is validated in the same pose strip
   that validates everything else - which renders the real rig with the real grip,
   and is better evidence than a Blender render anyway.
-- **Start from the pose the other clips already end on.** Every attack in this project returns to the same neutral stance at its last keyframe. Building the
+- **Start from the pose the other clips already end on.** Every attack in this
+  project returns to the same neutral stance at its last keyframe. Building the
   idle on that stance makes the blend in and out of an attack seamless for free.
 
 Then **sweep the arm, not the weapon**, and sweep it against numbers the strip
@@ -1044,9 +1145,9 @@ prints: the weapon's `pitch` above horizontal, how low the `hand` sits relative
 to the hip, and the `wrist` angle between forearm and weapon.
 
 ```
-Katana     arm at the side, hand at the hip, RightHand 120 -> blade +38 up-forward
-Glaive     same hanging arm,                 RightHand 140 -> head  +57, well up
-Gauntlets  a brawler: both fists up in a guard, not hanging
+Ronin    arm at the side, hand at the hip, RightHand 120 -> blade +38 up-forward
+Tempest  same hanging arm,                 RightHand 140 -> head  +57, well up
+Bulwark  a brawler: both fists up in a guard, not hanging
 ```
 
 **ONE CLIP PER FIGHTER, not one shared clip.** With the authored grip the
@@ -1118,7 +1219,13 @@ a UI deliverable that has not run it.
   off centre and looks almost right.
 - **No frame draws a box around its child.** A container that only positions
   something must be transparent; an opaque one hugging a single child within 6px
-  is the classic box-around-the-button defect.
+  is the "weird box around the button" complaint.
+
+`verify_ui.py` now also fails a child whose stroke or depth crosses its parent's
+outline (`drawn_inset`), a HUD covering over 20% of the screen or anything
+permanent mid-screen (`hud_cover`, `hud_centre`), and text that does not fit
+(`text_fit`). After wiring, `verify_labels.py` (no `<unbound>` label left) and
+`verify_shown.py` (no screen that is never shown) must be green too.
 
 Judge these from the RENDERED page at the real resolution. A mockup is drawn from
 the same numbers as the layout, so it agrees with the layout by construction -
@@ -1274,8 +1381,8 @@ code, enumerate what the game NEEDS - not as stage names, but per entity:
 
 ```json
 "asset_plan": [
-  {"entity": "Knight", "needs": [
-    {"stage": "meshes",    "name": "KnightSword", "why": "visibly armed; the tier the player fights toward"},
+  {"entity": "Ember Knight", "needs": [
+    {"stage": "meshes",    "name": "EmberKnightSword", "why": "he is visibly armed; the tier the player fights toward"},
     {"stage": "animation", "name": "KnightSwingA",     "why": "attack"},
     {"stage": "animation", "name": "KnightSwingB",     "why": "alternates with A so a fight is not one looping frame"},
     {"stage": "vfx",       "name": "KnightSlashTrail", "why": "reads the swing arc at distance"},
@@ -1287,6 +1394,12 @@ code, enumerate what the game NEEDS - not as stage names, but per entity:
 Every row carries a **why**. That is not decoration: the reason is what makes an
 unbuilt asset an obvious hole three hours later, when the row is still sitting
 there unmatched.
+
+**Every move gets its own vfx row**, written when the move is added: an effect
+that shows the move's idea (a leaf attack is leaves hitting the foe) and travels
+to the target, plus a hit that visibly connects (impact on the foe's surface, a
+short hit-stop, flash, knockback, sound and number at impact). A generic burst or
+a lunge that stops short does not count.
 
 `validate.py` requires `asset_plan`, checks every row names a real stage, an
 asset and a reason, and **at handover reconciles every planned name against that
@@ -1358,7 +1471,7 @@ a probe that finds none of an expected class fails rather than passing quietly.
 narrower test. `BUILD.md` in every new game carries the criterion for each stage. The
 ones that matter: the map prover returns PASS and not UNVERIFIABLE; the mesh
 manifest lists *measured* bounds; sfx roles filled equals roles requested;
-`check.py` green on all four gates.
+`check.py` green on all its gates.
 
 ---
 
@@ -1370,7 +1483,7 @@ Stages 4-9 run as parallel `roblox-asset-*` workers. Stages 0-2b and 10-12 stay
 on one thread. Wrap the run in the orchestrator's ledger either way:
 
 ```bash
-python ~/.claude/skills/roblox-build-orchestrator/scripts/run_log.py init --run my-game --mode fanout
+python ~/.claude/skills/roblox-build-orchestrator/scripts/run_log.py init --dir <abs game>/build-runs --run coin-dash --mode fanout
 ```
 
 | Stage | Worker | Model |
@@ -1380,15 +1493,25 @@ python ~/.claude/skills/roblox-build-orchestrator/scripts/run_log.py init --run 
 | 6 ui | `roblox-asset-ui` | **opus** |
 | 7 animation | `roblox-asset-anim` | **opus** |
 | 8 vfx | `roblox-asset-vfx` | **opus** |
-| 9 sfx | `roblox-asset-sfx` | haiku |
+| 9 sfx | `roblox-asset-sfx` | **opus** (finds and emits the probe; THIS thread runs `probe.lua`/`report.lua` in Studio, then pick and bank) |
+
+**Pass `model` explicitly on every Agent call: the model the user named last, else
+opus**, and cap heavy parallel agents at about five (more than that runs into usage
+limits). The haiku tier this table once gave sfx and research is retired.
+
+**Brief workers to current standards.** Before launching, compare each brief's and
+skill's date with the user's newest corrections, write the newer rules into one
+standards file in the run folder, and
+start every brief with "read the current SKILL.md and the standards file; the
+standards file wins over older briefs".
 
 The tiering rule: **if a human will LOOK AT what the worker produces, the worker
 has to be able to judge it.**
 
 The tempting rule is "a gate can check this stage, so it can run cheap" - and it
-is wrong, because gates catch CATEGORICAL failures, not quality. A gate
-that refuses a map built from boxes has nothing to say about whether the props
-you generated instead look good. Poor-looking trees and rocks were the
+is wrong, because gates catch CATEGORICAL failures, not quality. The mesh-first
+gate refuses a map built from boxes; it has nothing to say about whether the tree
+you generated instead looks good. "The trees and rocks look a bit shit" is the
 verdict that ended a map stage which passed all 16 prover checks.
 
 And the fan-out economics point the same way. The saving comes from images
@@ -1399,10 +1522,12 @@ the exact cost the split was buying. So the model that looks at the sheet must b
 the model that can judge it.
 
 That covers map, meshes, UI, animation and VFX - everything a player sees. Sound
-stays on haiku because nothing in this pipeline can hear: sfx is chosen by
-listing name and measured duration, which is search-and-record work, and a human
-still has to listen before launch. Market research stays cheap because it gathers
-and cites, while the genre decision it feeds is never delegated at all.
+is search-and-record work because nothing in this pipeline can hear: sfx is
+chosen by listing name and measured duration, and a human still has to listen
+before launch. Market research is NOT fanned out any more:
+roblox-market-research's scans must run one at a time, and its step 3b (read every
+row, name the life-cycle stage) is judgment, so it runs on this thread with the
+skill's scripts - and the genre decision it feeds is never delegated at all.
 
 Most of the saving does NOT come from tiering anyway. Context isolation is the
 larger half and applies at every tier, so a nearly-all-Opus fan-out still captures
@@ -1420,9 +1545,8 @@ token cost, and it has two independent halves:
    Images are the sharpest case: contact sheets, paint sheets and screenshots are
    expensive, never leave a context once read, and re-send forever. In a worker
    they stay in the worker.
-2. **Model tier.** The per-agent models above already existed and went entirely
-   unused, because tiering only applies to work running inside a subagent. That
-   run did market research and sound sourcing on Opus. Both are haiku work.
+2. **Model tier.** Tiering only applies to work running inside a subagent; the
+   model itself now follows the rule above, not a per-stage tier.
 
 **What fan-out does NOT buy, and do not pretend otherwise.** Five of the six
 defects in that run's mesh stage lived at the **seam between stages**, not inside
@@ -1465,32 +1589,34 @@ Stage-by-stage commands, with the exact input each skill wants and the exit
 criterion for each: `references/pipeline.md`.
 
 Which MCP server to connect, what it can and cannot do during Play, and the
-known failure modes with their dates and fixes: `references/mcp.md`. Read
+seven known failure modes with their dates and fixes: `references/mcp.md`. Read
 it once before the first run - two of those failures are open bugs with no fix,
 and one of them silently turns the server off after a Studio update.
 
-**Delegating to another agent or tool does not fix a cost problem caused by
-method.** Costed on one project: splitting the run across a second coding agent
-would have prevented NONE of the four things that actually cost that run -
-Studio screenshots, a wedged Studio, five discarded artifacts, and art built
-before the loop was verified. It would only have removed cost from stages that
-were already cheap, and charged a coordination tax back in review, integration
-and debugging code you did not write. Fix the method first.
+**Splitting a run across a second coding agent or IDE: CONSIDERED AND DECLINED.
+Do not propose it unprompted.** The split was costed on a real run and declined on
+the evidence. Two findings from that costing are true regardless:
 
-**Safeguards for any delegated worker, including this skill's own subagent
-fan-out.** A worker that dies silently is the `skip` failure wearing a different
-hat. Judge a delegated stage by a manifest that validates, never by files
-appearing or by an exit code; write to temp and move atomically so a partial
-artifact never passes for a finished one; time-box then take the work back; and
-check the worker is ALIVE before waiting on it - a dead worker and a slow one are
-indistinguishable, and the difference is a wasted timeout.
+- **The measured reason it is not worth it.** Delegation would have prevented
+  NONE of the four things that actually cost that run - Studio screenshots, a
+  wedged Studio, five discarded artifacts, and art built before the loop was
+  verified. It only removes cost from stages that were already cheap, and it
+  charges a coordination tax back in review, integration and debugging code you
+  did not write. **A split does not fix a cost problem caused by method.**
+- **Its quota safeguards apply to THIS skill's own subagent fan-out**, which is
+  the same shape of problem: a worker that dies silently is the `skip` failure
+  wearing a different hat. Judge a delegated stage by a manifest that validates,
+  never by files appearing or by an exit code; write to temp and move atomically
+  so a partial artifact never passes for a finished one; time-box then take the
+  work back; and check the worker is ALIVE before waiting on it - a dead worker
+  and a slow one are indistinguishable, and the difference is a wasted timeout.
 
 **When the infrastructure breaks mid-run, repair it rather than asking**:
 `references/recovery.md` plus `scripts/recover_mcp.py`. The MCP half is proven -
 a real dead connection was diagnosed, repaired and verified with no human input
-on 2026-08-30. The governing rule for all screen driving is there too: never
-click a coordinate from a frame you have not just re-taken, and never accept a
-screenshot as proof - verify through a channel that is not the screen.
+on 2026-08-30. Screen driving needs the user's yes (NO SCREEN TAKEOVER above); when
+they give it, never click a coordinate from a frame you have not just re-taken, and
+never accept a screenshot as proof - verify through a channel that is not the screen.
 
 ---
 
@@ -1498,9 +1624,8 @@ screenshot as proof - verify through a channel that is not the screen.
 
 The design decisions. Every one of them, including which genre, what the core
 loop is, and what is out of scope - not because a subagent could not draft them,
-but because those calls are the judgment the whole run depends on, and a worker
-that makes them returns a decision with no reasoning the integrating thread can
-check.
+but because the agent making those calls is the one that holds the whole design.
+Delegating them to a worker splits the judgment from the context it needs.
 
 Also never delegated: verification of any worker's report against the artifact
 it points at. A worker saying a mesh is under budget is a claim. The manifest

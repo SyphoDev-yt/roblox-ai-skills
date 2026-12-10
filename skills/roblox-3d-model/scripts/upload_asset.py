@@ -52,6 +52,8 @@ CONTENT_TYPES = {
     ".jpeg": "image/jpeg",
     ".mp3": "audio/mpeg",
     ".ogg": "audio/ogg",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
 }
 
 MESH_REFUSAL = (

@@ -42,9 +42,17 @@ REQUIRED = [
 # nothing would pass every plan ever written.
 def _delivered(stage: str, doc):
     if stage == "meshes":
-        return set(doc["assets"].keys())
+        # assets is a dict keyed by name, OR a list of records with "name" (the
+        # roblox-asset-mesh worker's manifest shape; measured 2026-10-08, it
+        # raised "'list' object has no attribute 'keys'" on a valid manifest)
+        a = doc["assets"]
+        return set(a.keys()) if isinstance(a, dict) else {e["name"] for e in a if isinstance(e, dict)}
     if stage == "vfx":
-        return set(doc["effects"].keys())
+        # dict keyed by name, OR a list of records with "name" - the shape
+        # roblox-vfx/scripts/assemble_kit.py writes (measured 2026-10-08, it
+        # raised "'list' object has no attribute 'keys'" on a valid manifest)
+        e = doc["effects"]
+        return set(e.keys()) if isinstance(e, dict) else {r["name"] for r in e if isinstance(r, dict)}
     if stage == "sfx":
         return {s["role"] for s in doc["sounds"]}
     if stage == "animation":
@@ -74,6 +82,21 @@ def _delivered(stage: str, doc):
         )
     if stage == "ui":
         return set(doc.get("widgets", {}).keys()) if "widgets" in doc else set()
+    if stage == "cutscene":
+        # Added 2026-10-16 (a story game): nothing in the pipeline built
+        # cutscenes, so a game that plans them adds a `cutscene` stage that
+        # section 4 builds with roblox-cutscene. Its manifest lists each
+        # cutscene by name, as a bare name or a record with "name".
+        c = doc["cutscenes"]
+        return {e["name"] if isinstance(e, dict) else e for e in c}
+    if stage == "sprites":
+        # Added 2026-11-06 (Restore a Pixel Pet): the first 2D-sprite game. Its
+        # pets are pixel sprite sheets animated by ImageRectOffset, which no
+        # stage owned, so it adds a `sprites` stage (section 3). Without this
+        # branch the plan gate returned an empty set and would have failed every
+        # planned sheet at handover. Manifest: {"sprites": [name | {"name": ...}]}.
+        s = doc["sprites"]
+        return {e["name"] if isinstance(e, dict) else e for e in s}
     return set()
 
 
@@ -87,6 +110,16 @@ def _delivered_ui(root: Path) -> set:
     the emitted instance trees, so read those instead of the picture of them.
     """
     names: set = set()
+    # An icon applied at RUNTIME by key (a portrait chosen by species) appears in
+    # no instance file at all; it is delivered when the generated icon bank maps
+    # it to an uploaded id (measured 2026-10-08: 9 of 12 portraits read as
+    # undelivered while all were uploaded and showing in play).
+    import re as _re
+    for bank in root.glob("src/**/UiIcons.luau"):
+        try:
+            names.update(_re.findall(r'^\s*(\w+)\s*=\s*"rbxassetid://\d+"', bank.read_text(encoding="utf-8"), _re.M))
+        except OSError:
+            pass
     for model in list(root.glob("assets/ui/**/*.model.json")) + list(root.glob("src/**/*.model.json")):
         try:
             doc = json.loads(model.read_text(encoding="utf-8"))
@@ -95,7 +128,7 @@ def _delivered_ui(root: Path) -> set:
         # Rojo names a .model.json's ROOT after its FILE when the JSON carries
         # no top-level name (and rojo build warns about one that does), so a
         # ScreenGui called HUD lives in HUD.model.json and nowhere inside it.
-        # Measured on one project: all eight screens read as
+        # Measured 2026-09-28: all eight screens of one game read as
         # undelivered until the file stem was counted.
         names.add(model.name[: -len(".model.json")])
         stack = [doc]
@@ -106,10 +139,21 @@ def _delivered_ui(root: Path) -> set:
             n = node.get("name") or node.get("Name")
             if n:
                 names.add(n)
+            # Icons are wired by the IconName ATTRIBUTE on an ImageLabel named
+            # e.g. "Portrait"; the icon's own name never appears as an instance
+            # (measured 2026-10-08: 12 portraits and 4 type badges read as
+            # undelivered while verify_icon_wiring had all 73 images resolving).
+            attrs = node.get("attributes") or node.get("Attributes") or {}
+            if isinstance(attrs, dict):
+                icon = attrs.get("IconName")
+                if isinstance(icon, dict):
+                    icon = icon.get("String")
+                if isinstance(icon, str) and icon:
+                    names.add(icon)
             # An icon may be wired by ATTRIBUTE rather than by instance name:
             # every ImageLabel is called "Icon" and carries IconName, and a
             # controller sets .Image at runtime. That became necessary
-            # on one project: the Rojo 7.2.1 plugin cannot decode a
+            # 2026-09-28: the Rojo 7.2.1 plugin cannot decode a
             # baked rbxassetid Content value and aborts the WHOLE sync, so the
             # ids cannot ship in the .model.json. Without this read, every
             # IconX in the asset plan reported as undelivered.
@@ -123,8 +167,7 @@ def _delivered_ui(root: Path) -> set:
 
 # THE GAME PLAN. Every section is answered or explicitly DECLINED - never absent.
 #
-# The pipeline's game-plan checklist (23 sections), mapped onto the stages. The
-# list is a standard design-document outline; the
+# A 24-point game plan, mapped onto this pipeline. The list is the plan's; the
 # `declined` escape is this skill's, and the two have to coexist: the scope law
 # here says one core loop, no shop, no datastore, and scope creep is the named
 # risk on the project. A template that DEMANDED monetisation and guilds would
@@ -197,11 +240,29 @@ def check_plan(game: dict) -> tuple[list[str], int, int]:
 ARTIFACTS = {
     "map": ["work/map/report.json", "work/map/build.lua", "work/map/map.rbxmx"],
     "meshes": ["assets/meshes/manifest.json"],
-    "ui": ["assets/ui/mockup.png"],
+    # roblox-ui's ui_build.py names each PNG after its page (HUD.png, Shop.png), never
+    # mockup.png, so a UI stage built exactly as the skill says failed this gate unless
+    # someone renamed a file (CarryHimHome's per-page PNGs, found 2026-11-09). Globs allowed.
+    "ui": ["assets/ui/mockup.png", "assets/ui/*.png"],
     "animation": ["assets/animations/manifest.json"],
     "vfx": ["assets/vfx/manifest.json"],
     "sfx": ["assets/sfx/manifest.json", "work/manifest.json"],
+    # optional stage, only in games whose design plans cutscenes (see _delivered)
+    "cutscene": ["assets/cutscenes/manifest.json"],
+    # optional stage, only in 2D-sprite games (see _delivered)
+    "sprites": ["assets/sprites/manifest.json"],
 }
+
+
+def artifact_paths(root: Path, stage: str) -> list[Path]:
+    """The artifacts of `stage` that exist on disk, in ARTIFACTS order; globs expanded."""
+    found: list[Path] = []
+    for pattern in ARTIFACTS.get(stage, []):
+        if any(ch in pattern for ch in "*?["):
+            found.extend(p for p in sorted(root.glob(pattern)) if p not in found)
+        elif (root / pattern).exists() and (root / pattern) not in found:
+            found.append(root / pattern)
+    return found
 
 
 def find_todos(obj, path: str = "") -> list[str]:
@@ -315,7 +376,7 @@ def main() -> int:
     # decline, not a list of four swords that would visibly be absent.
     #
     # An asset plan enumerates, per entity, every asset that entity requires and
-    # which stage owns it. Once the Knight's sword is a named row, skipping
+    # which stage owns it. Once the Ember Knight's sword is a named row, skipping
     # the mesh stage is not a scheduling choice, it is four missing rows.
     plan = game.get("asset_plan")
     if not isinstance(plan, list) or not plan:
@@ -414,7 +475,7 @@ def main() -> int:
         # Declaring the plan is not enough - a plan nobody reconciles is a wish
         # list. Every planned asset must appear by name in its stage's manifest.
         # This is what turns "meshes: done" into a claim that can be false: the
-        # stage can be done, its artifact can exist, and the Knight's sword
+        # stage can be done, its artifact can exist, and the Ember Knight's sword
         # can still be missing from it.
         if isinstance(plan, list):
             for entry in plan:
@@ -429,8 +490,7 @@ def main() -> int:
                     cfg = stages.get(stage)
                     if not isinstance(cfg, dict) or cfg.get("external_blocker"):
                         continue
-                    paths = [root / p for p in ARTIFACTS.get(stage, [])]
-                    existing = [p for p in paths if p.exists()]
+                    existing = artifact_paths(root, stage)
                     if not existing:
                         continue  # already reported as a missing artifact above
                     try:
@@ -457,7 +517,7 @@ def main() -> int:
             if not isinstance(cfg, dict) or cfg.get("status") != "done":
                 continue
             wanted = ARTIFACTS.get(name, [])
-            if wanted and not any((root / w).exists() for w in wanted):
+            if wanted and not artifact_paths(root, name):
                 problems.append(
                     f"stage {name} is marked done but none of its artifacts exist "
                     f"({', '.join(wanted)}). A stage is done when its output is on disk."

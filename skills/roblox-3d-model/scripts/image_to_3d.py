@@ -93,7 +93,11 @@ def main() -> int:
               "floor, which is a handful of seconds per day. Expect to be refused.")
 
     print(f"[hi3dgen] connecting to {args.space}")
-    client = Client(args.space, hf_token=token)
+    # gradio_client renamed hf_token -> token (1.x); accept either so a client upgrade does not break the stage
+    try:
+        client = Client(args.space, token=token)
+    except TypeError:
+        client = Client(args.space, hf_token=token)
     api_name, fn_index = find_endpoint(client)
     print(f"[hi3dgen] endpoint api_name={api_name} fn_index={fn_index}")
 

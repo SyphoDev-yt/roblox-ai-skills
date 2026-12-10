@@ -4,7 +4,7 @@ BRIEF
   Name:           Eclipse Rend
   Fantasy:        a crescent cut that swallows the light, leaving a dark sun hanging where it hit
   Tier:           skill (0.8-2.0 s)
-  Style family:   anime_cel (styles/anime_cel.md)
+  Style family:   anime_cel (references/DESIGN.md, style families)
   Category:       slash (corpus/CATEGORIES.md: flash 1 frame, 6-7 layers, residue:main 0.17-0.95)
   Shape word:     crescent / eclipse
   Dominant:       #7a4dff violet     Accent: #ffcf5a gold (complementary)     Darks: #12081f

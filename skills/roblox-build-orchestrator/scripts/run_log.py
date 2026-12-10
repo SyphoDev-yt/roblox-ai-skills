@@ -16,7 +16,7 @@ crash mid-run and can be replayed.
 
 Usage
 -----
-  run_log.py init  --run dry-run-1 [--mode solo|fanout] [--plan default]
+  run_log.py init  --run dry-run-1 [--mode fanout|solo] [--plan default|<plan.json>]
   run_log.py start --stage 3d-meshes
   run_log.py end   --stage 3d-meshes [--status ok|failed|fell-back|skipped]
   run_log.py event --kind intervention|fallback|stall|note \
@@ -24,7 +24,7 @@ Usage
   run_log.py counter            # one status line (also written to counter.txt)
   run_log.py status             # what is running and how long it has left
   run_log.py report             # stage table, interventions, budget variance
-  run_log.py decide             # solo vs fan-out recommendation from measured data
+  run_log.py decide             # did the fan-out split pay off, from measured data
   run_log.py debts              # what the run left broken - the post-run fix list
 
 All commands take --dir (default ./build-runs) and use the most recent run unless
@@ -41,17 +41,26 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Suggested budgets in minutes for a one-day build. Edit them to suit your own run.
+# Suggested budgets in minutes for a one-day build. Edit them, or pass --plan <file>.
 # "parallelisable" marks stages that are independent of each other and downstream
-# of the design spec, which is the only set the fan-out decision applies to.
+# of the design spec, which is the only set the fan-out check applies to.
+#
+# Stage names are the ones create-roblox-game's section.py brackets. `map` and
+# `vfx` were added 2026-11-09: they had no budget before, so report/decide
+# skipped them. map sits with 3d-meshes (comparable generation + prover work;
+# measured 49-62m on a creature-capture and a horror game),
+# vfx between ui and sfx (measured ~40m inside the section-4 bracket). The old
+# `materials` stage was dropped: nothing logs it any more, because colour and
+# materials ride inside 3d-meshes (pipeline stage 5).
 DEFAULT_PLAN = [
     {"stage": "market-research", "budget_min": 45, "parallelisable": True},
     {"stage": "design-spec", "budget_min": 45, "parallelisable": False},
     {"stage": "code", "budget_min": 120, "parallelisable": False},
+    {"stage": "map", "budget_min": 50, "parallelisable": True},
     {"stage": "3d-meshes", "budget_min": 50, "parallelisable": True},
-    {"stage": "materials", "budget_min": 15, "parallelisable": True},
     {"stage": "ui", "budget_min": 25, "parallelisable": True},
     {"stage": "animation", "budget_min": 60, "parallelisable": True},
+    {"stage": "vfx", "budget_min": 40, "parallelisable": True},
     {"stage": "sfx", "budget_min": 45, "parallelisable": True},
     {"stage": "assembly-playtest", "budget_min": 60, "parallelisable": False},
     {"stage": "publish", "budget_min": 15, "parallelisable": False},
@@ -133,6 +142,45 @@ def budget_for(meta: dict, stage: str) -> int | None:
     return None
 
 
+def load_plan(spec: str) -> list[dict]:
+    """`default`, or a path to a JSON plan that REPLACES the default whole.
+
+    The file is a list of rows (or {"plan": [rows]}), each row
+    {"stage": str, "budget_min": number > 0, "parallelisable": bool (default false)}.
+    It exists for games whose design adds stages (a `cutscene`, a `playtest`), so
+    those get a budget instead of a "not in the plan" warning.
+    """
+    if spec == "default":
+        return [dict(r) for r in DEFAULT_PLAN]
+    path = Path(spec)
+    if not path.is_file():
+        sys.exit(f"--plan: '{spec}' is neither 'default' nor a file")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        sys.exit(f"--plan: {path} is not valid JSON ({exc})")
+    rows = data.get("plan") if isinstance(data, dict) else data
+    if not isinstance(rows, list) or not rows:
+        sys.exit(f"--plan: {path} must hold a non-empty list of stage rows")
+    plan, seen = [], set()
+    for i, r in enumerate(rows, 1):
+        if not isinstance(r, dict):
+            sys.exit(f"--plan: row {i} is not an object")
+        stage, budget = r.get("stage"), r.get("budget_min")
+        par = r.get("parallelisable", False)
+        if not isinstance(stage, str) or not stage.strip():
+            sys.exit(f"--plan: row {i} has no stage name")
+        if stage in seen:
+            sys.exit(f"--plan: stage '{stage}' appears twice")
+        if isinstance(budget, bool) or not isinstance(budget, (int, float)) or budget <= 0:
+            sys.exit(f"--plan: stage '{stage}' needs budget_min > 0")
+        if not isinstance(par, bool):
+            sys.exit(f"--plan: stage '{stage}' parallelisable must be true or false")
+        seen.add(stage)
+        plan.append({"stage": stage, "budget_min": budget, "parallelisable": par})
+    return plan
+
+
 def fmt_min(m: float) -> str:
     return f"{int(m)}m" if m < 60 else f"{int(m // 60)}h{int(m % 60):02d}m"
 
@@ -144,19 +192,21 @@ def cmd_init(args) -> None:
     d = base / args.run
     if d.exists() and any(d.iterdir()):
         sys.exit(f"{d} already exists and is not empty. Pick another --run name.")
+    plan = load_plan(args.plan)  # before mkdir, so a bad plan leaves no empty run behind
     d.mkdir(parents=True, exist_ok=True)
     meta = {
         "run": args.run,
         "mode": args.mode,
         "started": now_iso(),
-        "plan": DEFAULT_PLAN,
+        "plan_source": args.plan,
+        "plan": plan,
         "stall_minutes": STALL_MINUTES,
     }
     (d / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     append(d, {"kind": "run-start", "mode": args.mode})
-    total = sum(r["budget_min"] for r in DEFAULT_PLAN)
+    total = sum(r["budget_min"] for r in plan)
     print(f"run '{args.run}' initialised at {d}")
-    print(f"mode: {args.mode}   budgeted: {fmt_min(total)} across {len(DEFAULT_PLAN)} stages")
+    print(f"mode: {args.mode}   plan: {args.plan}   budgeted: {fmt_min(total)} across {len(plan)} stages")
     print(f"stall rule: {STALL_MINUTES} minutes - it protects the RUN, not the FIX")
     print("this run is not finished until `debts` is clean. Falling back keeps the")
     print("run moving; healing the cause is not optional and is not deferred to")
@@ -287,7 +337,7 @@ def cmd_report(args) -> None:
 def cmd_decide(args) -> None:
     """The fan-out recommendation, from measured data rather than intuition.
 
-    UPDATED: fan-out is now the default and this command no longer
+    UPDATED 2026-09-02: fan-out is now the default and this command no longer
     decides WHETHER to fan out - the asset block always does. It reports whether
     the split paid off, so the stage boundaries can be retuned.
 
@@ -307,12 +357,14 @@ def cmd_decide(args) -> None:
     measured = [(r["stage"], elapsed_min(spans[r["stage"]]), r["budget_min"])
                 for r in par if r["stage"] in spans and spans[r["stage"]]["end"]]
 
-    print(f"\nFAN-OUT DECISION for run '{meta['run']}' (mode was {meta['mode']})")
+    print(f"\nFAN-OUT CHECK for run '{meta['run']}' (mode was {meta['mode']})")
     print("=" * 74)
+    if meta["mode"] == "solo":
+        print("note: fan-out has been the default since 2026-09-02 (token cost, not")
+        print("  wall-clock). A solo run that fits its budget is not a reason to stay solo.")
 
     if not measured:
-        print("No parallelisable stage has completed yet. Nothing to decide on.")
-        print("Run the dry run to completion first; the measurement is the input.")
+        print("No parallelisable stage has completed yet. Nothing to check.")
         return
 
     used = sum(m[1] for m in measured)
@@ -329,25 +381,17 @@ def cmd_decide(args) -> None:
     print()
 
     if used <= budget and not stalls:
-        print("RECOMMENDATION: stay solo.")
-        print("  The single-threaded run fits the budget. Adding agents to a task one")
-        print("  agent already handles is the case that measurably degrades, and on a")
-        print("  one-shot run it also adds an untested variable that makes a bad result")
-        print("  harder to diagnose. Keep the ledger and the stall rule; drop the roster.")
+        print("VERDICT: the asset block fit its budget. Keep the split as it is.")
     elif used > budget * 1.5 or len(overruns) >= 2:
-        print("RECOMMENDATION: fan out the asset block.")
-        print(f"  The parallelisable stages ran {int(used - budget)}m over. That is the")
-        print("  shape fan-out is actually for: independent, generation-heavy work behind")
-        print("  one shared input. Workers write files only; one thread touches Studio.")
-        print("  Rehearse the roster on a practice run first, so it is tested before")
-        print("  a run you care about depends on it.")
+        print("VERDICT: the split did not pay off on the clock. Retune it.")
+        print(f"  The parallelisable stages ran {int(used - budget)}m over. Check stage")
+        print("  boundaries and briefs before the next run: an overrun this size is")
+        print("  usually a worker stalling on a seam the brief left implicit.")
     else:
-        print("RECOMMENDATION: marginal, prefer solo and fix the slow stage instead.")
-        print(f"  {int(used - budget)}m over is within the range a prompt or tool fix")
-        print("  usually recovers, and that fix is cheaper and lower risk than a roster.")
-        if overruns:
-            worst = max(overruns, key=lambda m: m[1] - m[2])
-            print(f"  Start with '{worst[0]}' ({int(worst[1] - worst[2])}m over).")
+        print("VERDICT: marginal. Fix the slow stage rather than reshaping the roster.")
+    if overruns and not (used <= budget and not stalls):
+        worst = max(overruns, key=lambda m: m[1] - m[2])
+        print(f"  Start with '{worst[0]}' ({int(worst[1] - worst[2])}m over).")
     print()
 
 
@@ -364,7 +408,7 @@ FIX_LEVELS = {
 
 def collect_debts(events: list[dict]) -> tuple[list[dict], dict[str, dict]]:
     """Index the debts. NOT by timestamp: three debts landed in the same second
-    in one run and would have shared a key, so closing one would have closed
+    on 2026-08-31 and would have shared a key, so closing one would have closed
     all three. The events file is append-only, so position is stable."""
     debts = [e for e in events if e.get("kind") in ("fallback", "stall", "intervention")]
     for i, e in enumerate(debts, 1):
@@ -379,21 +423,21 @@ def collect_debts(events: list[dict]) -> tuple[list[dict], dict[str, dict]]:
 def cmd_debts(args) -> None:
     """What did this run leave broken, and is any of it still open?
 
-    THE GAP THIS CLOSES. The ledger recorded seven fallbacks and two stalls
-    faithfully and in real time, and then nothing turned any of them
-    into a fix. They were fixed hours later because a human asked why they had not
-    been fixed, not because anything surfaced them. Recording an issue feels like
+    THE GAP THIS CLOSES. The ledger recorded seven fallbacks and two stalls on
+    2026-08-31 faithfully and in real time, and then nothing turned any of them
+    into a fix. They were fixed hours later because a human asked "why didn't you
+    fix them", not because anything surfaced them. Recording an issue feels like
     handling it: that is the failure mode of every honest log.
 
     THE SHARPER POINT. "One prompt, a full game" is incompatible with a
-    pipeline that carries open debts from run to run. A fallback that fires is
-    a run that did not finish its job - in one run the mesh stage fell back and
-    the game shipped with Cylinder coins, and the fix turned out to be a missing
-    `import os`. One hour, once, and every run afterwards has real meshes.
+    pipeline that carries open debts into a run that matters. A fallback that
+    fires there is a PRACTICE RUN THAT DID NOT FINISH ITS JOB - the mesh stage fell back on 2026-08-31 and the game shipped
+    with Cylinder coins, and the fix turned out to be a missing `import os`. One
+    hour, once, and every run afterwards has real meshes.
 
     So the stall rule is not wrong, it is MODE-BLIND. In a time-capped run "log
-    it and move on" protects the cap. Afterwards it is the opposite of the
-    point. Gating on open debts is what makes that enforceable.
+    it and move on" protects the cap. On a practice run it is the opposite of the
+    point. `--strict` is what makes that enforceable.
     """
     d = run_dir(Path(args.dir), args.run)
     meta, events = load(d)
@@ -504,8 +548,10 @@ def main() -> None:
     common.add_argument("--run", default=None, help="run name (default: most recent)")
 
     s = sub.add_parser("init", help="start a new run", parents=[common])
-    s.add_argument("--mode", choices=["solo", "fanout"], default="fanout")
-    s.add_argument("--plan", default="default")
+    s.add_argument("--mode", choices=["solo", "fanout"], default="fanout",
+                   help="fanout (the default since 2026-09-02) or solo")
+    s.add_argument("--plan", default="default",
+                   help="'default' (the built-in stage budgets) or a JSON file that replaces them")
     s.set_defaults(func=cmd_init)
 
     s = sub.add_parser("start", help="mark a stage as started", parents=[common])
@@ -533,7 +579,7 @@ def main() -> None:
         ("counter", cmd_counter, "one-line status counter (also writes counter.txt)"),
         ("status", cmd_status, "what is running now and whether it has stalled"),
         ("report", cmd_report, "stage timing table and event lists"),
-        ("decide", cmd_decide, "solo vs fan-out recommendation from measured data"),
+        ("decide", cmd_decide, "did the fan-out split pay off, from measured data"),
     ):
         s = sub.add_parser(name, help=helptext, parents=[common])
         s.set_defaults(func=fn)

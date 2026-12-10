@@ -56,4 +56,10 @@ class H(http.server.SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     print(f"http://127.0.0.1:{port}/")
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    # 2026-12-08: the default listen backlog of 5 refused bursts of texture requests from a big effect
+    # (whole layers missing from headless strips: 10 textures refused on one Ultimate). Queue 256.
+    class Server(http.server.ThreadingHTTPServer):
+        request_queue_size = 256
+        daemon_threads = True
+
+    Server(("127.0.0.1", port), H).serve_forever()

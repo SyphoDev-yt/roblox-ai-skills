@@ -1,152 +1,162 @@
 ---
 name: roblox-texture-gen
-description: Generate free AI textures/skins (camo, gold plated, carbon fiber, rust, etc.) for Roblox game assets like guns, weapons, tools, or any part/mesh, and apply them automatically inside Roblox Studio through the official Roblox Studio MCP — no manual clicking through Studio's Texture Generator plugin required. Use this whenever the user wants to texture, skin, retexture, or reskin a Roblox model/mesh/gun/weapon/part, asks for an AI-generated texture or decal for a Roblox object, or wants to automate the Studio texture workflow end-to-end. Also trigger if the user asks for "free" or "no-cost" image/texture generation in a Roblox context, even if they don't name a specific tool. Requires the Roblox Studio MCP connected with Studio open — if that's not available, say so clearly instead of guessing.
+description: Texture or reskin Roblox meshes and parts with the OFFICIAL Roblox Studio MCP - generate_texture re-textures a MeshPart or Model in place from a prompt (camo, gold plated, rust, carbon fibre...), generate_material makes a tileable MaterialVariant for BaseParts, and upload_image uploads your own PNG (it must come back as an Image id: a Decal id silently does nothing on TextureID). Use whenever the user wants to texture, skin, retexture or reskin a Roblox model, mesh, gun, weapon, tool or part, wants an AI texture or material in a Roblox context, or wants the Studio texture workflow automated. Needs Roblox Studio open with the official Studio MCP connected (list_roblox_studios returns it); if not, say so plainly instead of guessing. For hand-painted textures fitted to a model's own UVs, use a UV-painting skill if you have one.
 ---
 
-# Roblox Texture Gen
+# Roblox Texture Gen (built on the official Studio MCP)
 
 > **First time on this machine?** Read `LOCAL.md` in this folder. If it does not exist, run the
 > `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
 > `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
 
-This skill is a scriptable texture pipeline: generate a tileable image with a free
-API, upload it as an image asset, and write it onto the target part from code. It
-works on any part or mesh and batches across a whole model.
+> **Status: written from the official tool schemas, not yet run end to end.**
+> An older version of this skill was broken four ways, and each is now a rule
+> below: it called a third-party `robloxstudio-mcp` whose tools may not exist on
+> your machine; it uploaded a **Decal** into `TextureID`, which silently does
+> nothing; it put the framing words at the END of the prompt, where they must come
+> FIRST; and it relied on anonymous Pollinations, which now serves only `sana`
+> whatever model you ask for. On your first real run, record what each tool
+> actually returned in the "Measured" table at the bottom.
 
-The official Studio MCP also has `generate_texture`, which re-textures one MeshPart
-or Model in place from a text prompt using Roblox's own AI. Use that when the user
-wants a mesh-conforming texture on a single mesh; use this pipeline for tileable
-materials, decals, many parts at once, or a texture you want as a reusable file.
+## Which route
 
-## Why this sequence
+| The user wants | Route | Tool |
+|---|---|---|
+| A MeshPart or Model reskinned ("make the gun gold", "rusty barrel") | **A** | `generate_texture` |
+| A tileable surface on ordinary Parts (camo panels, rusty plates, a floor) | **B** | `generate_material` |
+| An image we already have (logo, swatch, a uv-paint map) on a mesh | **C** | `upload_image` |
+| A texture hand-painted to the model's own UVs, "like this picture" | - | a UV-painting skill, if you have one (not this skill) |
 
-1. **Image generation happens outside Roblox entirely.** [Pollinations.ai](https://gen.pollinations.ai)
-   is a free, keyless image API — a plain HTTP GET returns a PNG. No Studio plugin, no
-   paid tier, no signup required (registering is optional and only raises the rate
-   limit / drops the watermark).
-2. **Roblox only accepts assets it has ingested**, so the generated image has to be
-   uploaded as an image asset before anything in Studio can reference it. That's what
-   the MCP's `upload_image` is for.
-3. **Applying it is just a property write**, done with `execute_luau` (one part or a
-   loop over every part of a model).
+`store_image` is **not an upload**. It turns a local PNG/JPG (max 5 MB) into an
+`IMAGEID_<id>` URI that only other MCP tools accept (for example a style
+reference for `generate_texture`'s `hintImage`). It never yields an
+`rbxassetid`.
 
-## Step-by-step
+## 0. Load the tools and find the Studio
 
-### 0. Check the Studio connection
-
-The tools come from the official Roblox Studio MCP (`list_roblox_studios`,
-`get_studio_state`, `search_game_tree`, `inspect_instance`, `execute_luau`,
-`upload_image`, `screen_capture`). If they are deferred, load them in one ToolSearch
-call. Call `list_roblox_studios` to get the `studio_id` every other call needs, then
-`get_studio_state`. If either fails, **stop and tell the user plainly**: the Studio MCP
-isn't connected or Studio isn't open. Don't fabricate a result; this pipeline is dead
-without a live Studio session.
-
-### 1. Nail down what to generate
-
-Ask (or infer from context) two things if they're not already clear:
-- **Style** — e.g. "digital camo", "gold plated brushed metal", "carbon fiber weave",
-  "battle-worn rust". Vague requests like "make it cool" are worth a quick clarifying
-  question since the result is hard to undo once applied.
-- **Target** — the exact part/mesh/model name in the place (e.g. `Handle`, `GunBody`,
-  a whole `Model` with multiple parts). Use `search_game_tree` or `inspect_instance` to confirm the name
-  exists before generating anything — don't guess a part name and find out it's wrong
-  after the image is already made.
-
-Build the generation prompt yourself: append `, seamless tileable texture, flat lighting,
-no watermark, high detail` to whatever style the user described — this consistently
-produces something closer to a usable game texture than the bare style words alone,
-since generic prompts tend to come back as an illustration rather than a tileable
-material.
-
-### 2. Generate the image
-
-Run the bundled script rather than hand-rolling the HTTP call — it handles URL encoding,
-retries on Pollinations' rate limit (1 req/15s anonymously), and validates the response
-isn't an error page masquerading as an image:
-
-```bash
-python "<skill_dir>/scripts/generate_texture.py" "camo military texture, seamless tileable texture, flat lighting, no watermark, high detail" ./textures/gun_camo.png --width 1024 --height 1024
-```
-
-Save into a scratch/textures folder, not directly into the user's project tree, unless
-they've told you where assets belong. Pick a filename that says what it is
-(`gun_gold_plated.png`, not `output.png`) — you'll likely generate a few variants before
-landing on one the user likes.
-
-**Show the generated image to the user before uploading it to Roblox.** Generation is
-fast and free; asset upload and moderation are not instant, and re-uploading a rejected
-or disliked texture wastes a Studio round trip. Get a thumbs-up first unless the user
-explicitly says to skip preview and just apply it.
-
-### 3. Upload as an image asset
-
-`upload_image` takes image URLs, not file paths, so serve the textures folder on
-localhost for the upload, then stop the server:
-
-```bash
-python -m http.server 8765 --bind 127.0.0.1 --directory ./textures
-```
+The Studio MCP tools are deferred. Load them in one call:
 
 ```
-upload_image(imagePaths=["http://localhost:8765/gun_camo.png"], studio_id=...)
+ToolSearch: "select:mcp__Roblox_Studio__list_roblox_studios,mcp__Roblox_Studio__inspect_instance,mcp__Roblox_Studio__generate_texture,mcp__Roblox_Studio__generate_material,mcp__Roblox_Studio__upload_image,mcp__Roblox_Studio__store_image,mcp__Roblox_Studio__execute_luau,mcp__Roblox_Studio__screen_capture,mcp__Roblox_Studio__wait_job_finished"
 ```
 
-It returns a map of URL to `rbxassetid://<id>`. (No Studio? The `roblox-3d-model`
-skill's `upload_asset.py` uploads an Image through Open Cloud with your own
-`ROBLOX_API_KEY`.) **Uploads go through asset moderation** and can take a while
-before they render; a freshly uploaded image sometimes shows grey even though the
-property is set correctly. If `screen_capture` shows a grey or missing texture right
-after upload, that's the likely cause; tell the user rather than assuming the
-pipeline failed.
+Then call `list_roblox_studios`. That is the health check: it returns each open
+Studio with an `id` (every later call needs it as `studio_id`), its name, place
+and `mode`. If it returns nothing, **stop and tell the user**: Studio is not open
+or the Studio MCP is not connected. If several are open, pick by name and confirm
+with the user before changing their game. Never fabricate a result.
 
-### 4. Apply it to the target
+## 1. Pin down style and target
 
-For a single part with a `Texture`/`Decal` child, or a `MeshPart` with a texture
-property:
+- **Style**: "digital camo", "brushed gold plate", "carbon fibre weave",
+  "battle-worn rust". Ask if it is vague; a texture is tedious to undo.
+- **Target**: confirm the exact path exists and what it is with
+  `inspect_instance(path=..., studio_id=...)` before generating anything. The
+  class decides the route: MeshPart or Model -> A, BasePart -> B, a MeshPart
+  that needs a specific image -> C. Check for an existing `SurfaceAppearance`
+  child: it overrides `TextureID`, so writing `TextureID` under one changes
+  nothing visible.
+
+**Prompt rule (measured on map textures): framing FIRST, and describe the
+surface, never an object.** "weathered castle stone wall, seamless tileable
+texture" came back as a picture of a castle; four of six first-pass textures
+were unusable. `seamless tiling material swatch, macro surface, flat
+orthographic, no objects, no scene: <material>` produced six usable ones. For
+route A the tool already knows the object, so the prompt is just the surface
+("brushed gold plate with light scratches"); do not restate the object.
+
+## Route A: `generate_texture` (MeshPart or Model, in place)
+
+```
+generate_texture(studio_id=..., instance_path="Workspace.GunModel",
+                 textPrompt="brushed gold plate, light edge wear", model="Fast")
+```
+
+- **It replaces the source in place.** Before calling it, keep a copy:
+  `execute_luau` cloning the target into `ServerStorage.TextureGenBackup`.
+- `model`: `Fast` (default) or `Quality` (research preview; slower, varies).
+- `hintImage`: optional style reference, from `store_image(filePath=...)`.
+  With a hint image, `textPrompt` may be empty.
+- No upload step and no asset-id plumbing: the tool writes the result itself.
+
+## Route B: `generate_material` (BaseParts, tileable)
+
+```
+generate_material(studio_id=..., baseMaterial="CorrodedMetal",
+                  materialDescription="flaking orange rust over dark steel, fine pitting",
+                  materialId="RustPlate", materialPattern="Organic", async=false)
+```
+
+It returns a `BaseMaterial` and a MaterialVariant `Name`. Both must be set, or
+the variant does not show:
 
 ```lua
-workspace:FindFirstChild("<target>", true).TextureID = "rbxassetid://<id>"
-```
-
-For a `Model` with multiple textured parts (e.g. a gun made of several `MeshPart`s that
-should all share the skin), loop over descendants in one `execute_luau` call:
-
-```lua
-local model = game.Workspace:FindFirstChild("GunModel", true)
-for _, part in ipairs(model:GetDescendants()) do
-    if part:IsA("MeshPart") then
-        part.TextureID = "rbxassetid://<id>"
+for _, p in workspace.Bunker:GetDescendants() do
+    if p:IsA("BasePart") then
+        p.Material = Enum.Material.CorrodedMetal   -- the returned BaseMaterial
+        p.MaterialVariant = "RustPlate"            -- the returned Name
     end
 end
 ```
 
-Use `inspect_instance` first if you're not sure whether the target exposes
-`TextureID`, `Texture`, or a `SurfaceAppearance` child (SurfaceAppearance/MeshParts with
-PBR materials are wired differently than a plain decal) — setting the wrong property
-silently does nothing, so it's worth the extra read.
+`materialPattern`: `Regular` for man-made repeats (plates, tiles, camo),
+`Organic` for natural surfaces. Several at once: pass `async=true` and collect
+with `wait_job_finished`.
 
-### 5. Verify
+## Route C: `upload_image` (an image you already have)
 
-Call `screen_capture` and look at the result before telling the user it's done. A
-property write succeeding doesn't mean the texture rendered correctly — mismatched UV
-mapping, moderation delay, or the wrong property target can all leave the mesh looking
-unchanged or wrong even though every tool call returned success.
+1. Make the image. For a swatch, use roblox-3d-model's FLUX backend with the
+   framing first and the wrapper off:
+   `python <skills folder>/roblox-3d-model/scripts/concept_image.py --raw --prompt "seamless tiling material swatch, macro surface, flat orthographic, no objects, no scene: <material>" --out <scratch>/swatch.png`.
+   Do not use anonymous Pollinations (it now serves `sana` only, whatever model you ask for).
+   **Show the image to the user before uploading.**
+2. `upload_image` takes **http URLs**, not file paths (its own example is
+   `http://localhost/image.png`). Serve the folder locally, e.g. run
+   `python -m http.server 8765` in the image folder as a background command, then
+   `upload_image(studio_id=..., imagePaths=["http://localhost:8765/swatch.png"])`.
+   It returns `{url: "rbxassetid://..."}`. Stop the server afterwards.
+   **Uploading publishes an asset under the user's account and goes through
+   moderation: get the user's go-ahead first.**
+3. Apply: `MeshPart.TextureID = "rbxassetid://<id>"`, or for PBR maps a
+   `SurfaceAppearance` (ColorMap / NormalMap / RoughnessMap / MetalnessMap).
+   Content properties like these can need plugin-level capability to write;
+   check roblox-3d-model's traps before scripting them.
+4. **The Decal trap.** A Decal asset wraps an image under a DIFFERENT id, and a
+   Decal id in `TextureID` renders grey with no error anywhere (measured: a Decal
+   id rendered grey, the Image id of the same PNG rendered correctly). Whether `upload_image` returns an Image id is not yet measured: if
+   the mesh stays grey after moderation, fall back to roblox-3d-model's
+   `upload_asset.py` (uploads as **Image**) and record the finding below.
 
-## Iterating on style
+## Verify
 
-If the user wants variations ("try it more worn", "less shiny"), regenerate with a
-tweaked prompt rather than trying to edit the existing image — Pollinations has no
-edit/inpaint endpoint in this flow, only text-to-image. Keep the `--seed` fixed across
-variants of the *same* concept if you want family resemblance between attempts, and drop
-it (or change it) for a genuinely different direction.
+`screen_capture(studio_id=..., capture_id="ScreenCapture_1",
+camera_position=[x,y,z], look_at_position=[x,y,z])` and look at it before saying
+it is done. A successful property write does not mean it rendered: wrong
+property, a SurfaceAppearance overriding TextureID, UV problems or moderation
+delay all look like "nothing changed" while every call succeeded. A freshly
+uploaded image can take a while to clear moderation; say so rather than
+re-uploading.
+
+- **Judge the look on a full-size capture**, at the size a player sees it, and
+  beside the game's style reference if it has one. A downscaled capture is fine
+  for checking that something changed, useless for judging how it looks.
+- **Look for a hooked cross in every generated pattern.** Four (or three) curled
+  or hooked arms round a centre is the swastika's geometry, and an AI pattern
+  (camo, swirls, emblems) can produce one unasked; a peppermint swirl on a
+  creature in a launched game was flagged as a ban risk. Regenerate with "no swirls, no pinwheels" if one
+  appears.
 
 ## What this skill does not do
 
-- It doesn't replace Roblox's own mesh-aware texturing (the MCP's `generate_texture`,
-  or the Texture Generator in Studio), which produces better UV-fitted results on
-  complex meshes because it reasons about the geometry. This pipeline's advantage is
-  that it's scriptable, tileable and batchable, not that it's higher quality.
-- It doesn't manage Roblox asset moderation — uploads can be rejected (e.g. for content
-  policy) and that's outside this skill's control. If `upload_image` reports a rejection,
-  relay it to the user rather than retrying blindly.
+- Paint to a model's UVs from a reference picture: use a UV-painting skill if you have one.
+- Manage moderation: if an upload is rejected, relay it; do not retry blindly.
+- Upload without the user's go-ahead.
+
+## Measured
+
+| Tool | Date | What it returned | Worked? |
+|---|---|---|---|
+| `generate_texture` | - | not yet run | - |
+| `generate_material` | - | not yet run | - |
+| `upload_image` (asset type of the returned id) | - | not yet run | - |
+| `store_image` -> `hintImage` | - | not yet run | - |

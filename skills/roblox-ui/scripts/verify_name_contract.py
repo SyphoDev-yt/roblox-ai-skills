@@ -65,8 +65,11 @@ def main() -> int:
             bad.append(f"{screen}: no {f.name}")
             continue
         root = json.loads(f.read_text(encoding="utf-8"))
-        if root.get("className") != "ScreenGui":
-            bad.append(f"{screen}: root is {root.get('className')}, not ScreenGui")
+        # A world overlay (reticle, nameplate) ships as a BillboardGui root, which
+        # ui_build emits for a spec with "billboard" (2026-10-07). Both are
+        # LayerCollectors with Enabled, so the rest of the contract applies as is.
+        if root.get("className") not in ("ScreenGui", "BillboardGui"):
+            bad.append(f"{screen}: root is {root.get('className')}, not ScreenGui/BillboardGui")
         if "enabled" in spec:
             got = (root.get("properties") or {}).get("Enabled", True)
             if got != spec["enabled"]:

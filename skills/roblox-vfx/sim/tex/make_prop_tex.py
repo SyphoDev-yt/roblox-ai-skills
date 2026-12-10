@@ -199,7 +199,7 @@ def feather_blade():
 if __name__ == "__main__":
     stone_cel()
     blade("blade_katana", 0.755, (0.72, 0.75, 0.8), (0.98, 0.99, 1.0), 0.65, (0.12, 0.1, 0.12))
-    blade("blade_asta", 0.781, (0.13, 0.13, 0.15), (0.6, 0.6, 0.64), 0.7, (0.25, 0.12, 0.08), hamon=False, chips=True)
+    blade("blade_great", 0.781, (0.13, 0.13, 0.15), (0.6, 0.6, 0.64), 0.7, (0.25, 0.12, 0.08), hamon=False, chips=True)
     blade("blade_light", 0.782, (1.0, 0.86, 0.45), (1.0, 1.0, 0.92), 0.85, (0.85, 0.65, 0.25), hamon=False)
     gold_metal()
     iron_cel()

@@ -24,9 +24,10 @@ are mutating one live object graph, and the loser of the race leaves no trace.
 
 This failure has already happened twice in practice, from two different causes:
 
-- **The robloxstudio-mcp duplicate-server deadlock.** Two servers long-polling for
-  commands produced a timeout deadlock that only cleared by killing all of them and
-  respawning exactly one. Hence the rule of exactly one MCP server connected.
+- **The robloxstudio-mcp duplicate-server deadlock** (an old third-party server;
+  use the official built-in Studio MCP). Two servers long-polling for commands
+  produced a timeout deadlock that only cleared by killing all of them and
+  respawning exactly one. "Exactly one Studio connection" exists because of this.
 - **Rojo double-connection duplicates.** Two plugin connections doubled every new
   file, which produced duplicate ModuleScripts, which made `Knit.AddControllers`
   throw, which killed every controller and made the guns vanish. The visible
@@ -35,16 +36,16 @@ This failure has already happened twice in practice, from two different causes:
 Both were single-agent bugs caused purely by *two connections*. Adding a second
 agent that writes is the same fault with an extra source of nondeterminism on top.
 
-A third precedent from a different domain is the same lesson: two parallel
-browser-automation runs once put six headless browsers into contention, which produced thin
-page renders, which produced unreliable reads, which silently dropped real
-results. Parallelism has to be capped exactly where it corrupts the inputs. This
-is that cap.
+There is a third precedent from a different domain worth remembering, because it
+is the same lesson: on a web-scraping pipeline, two parallel runs put six
+headless browsers into contention, which produced thin page renders, which produced
+unreliable reads, which silently dropped real prospects. Parallelism was capped
+exactly where it corrupted the inputs. This is that cap.
 
 ## What this means in practice
 
-**Workers produce files.** Meshes, `.model.json`, KeyframeSequence specs, audio,
-texture maps, findings documents. Files are diffable, inspectable, and safe to
+**Workers produce files.** Map builds, meshes, `.model.json`, KeyframeSequence
+specs, VFX kits, SFX candidate lists and probe scripts, findings documents. Files are diffable, inspectable, and safe to
 produce concurrently because the filesystem has real isolation and each worker owns
 a distinct path.
 
@@ -59,8 +60,9 @@ boundary was already there; this just stops anything from crossing it.
 
 ## Enforce it with the allowlist, not the prompt
 
-Every worker definition carries `disallowedTools: mcp__robloxstudio-mcp`. That is
-deliberate and it is not redundant with the instructions in the body of the file.
+Every worker definition carries `disallowedTools: mcp__Roblox_Studio` (the
+built-in Studio MCP server's tools; change the name if your server is called
+something else). That is deliberate and it is not redundant with the instructions in the body of the file.
 
 A prompt is a request, and a model under time pressure with a blocked task and a
 Studio tool visible in its list will eventually reach for it, entirely reasonably,
@@ -72,8 +74,13 @@ second.
 
 ## The one exception worth naming
 
-The publish step and the Open Cloud audio upload are also single-writer, for a
-different reason: the audio upload quota is create-only and monthly, so every
-regeneration permanently burns a slot. A worker that could upload would be able to
-exhaust the quota without the manager knowing. That is why `roblox-asset-sfx`
-gathers files and records licences but never uploads.
+Open Cloud uploads are network calls, not DataModel writes, so the boundary does
+not forbid them. The mesh worker uploads Model and Image assets, the UI worker
+uploads icons as Image, and the anim worker uploads animations once the assembly
+thread has run its `dump.luau`. Each records the ids in its manifest. Uploads are
+still permanent (Roblox cannot delete an asset), so the workers that upload skip
+anything already recorded.
+
+Sound needs no upload at all: `roblox-asset-sfx` chooses Creator Store audio by
+asset id, writes no audio files, and hands the Studio probe back. Publishing the
+place stays with the one Studio thread.

@@ -4,7 +4,7 @@
 not copied from documentation. 33 candidates tested, 33 exist, 0 missing.
 
 The reason this file exists: the Studio MCP's `get_class_info` and
-`get_instance_properties` both report only nine fields for a ParticleEmitter
+`inspect_instance` (measured as the retired `get_instance_properties`) both report only nine fields for a ParticleEmitter
 (`Name`, `ClassName`, `Parent`, `Size`, `Rotation`, `Transparency`, `Color`,
 `Enabled`, `Brightness`). That is **6 of 31 real properties**. Anything harvested
 through them is silently three quarters empty.

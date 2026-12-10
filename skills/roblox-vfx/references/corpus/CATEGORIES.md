@@ -1,15 +1,16 @@
-# Category skeletons (condensed from the corpus)
+# Category skeletons (condensed from the measured set)
 
-Live numbers: `python scripts/corpus_stats.py --cat <category>` (STATS.md /
-STATS.json regenerate from `effects/*.json`). These are the shapes to build
-inside. Seconds are GAMEPLAY-scaled (see styles/STYLES.md: cinematic
-durations include cutaways; keep the ratios, fit the tier budget).
+Numbers: `STATS.md` / `STATS.json` in this folder ("Corpus" below = the measured
+set of effects per category). These are the shapes to build inside. Seconds are
+GAMEPLAY-scaled (cinematic durations include cutaways; keep the ratios, fit the
+tier budget in references/DESIGN.md).
 
 ## slash (melee)
 - Corpus: 8; flash in 88 %, 1 frame; 7 layers (6-7); white core 75 %;
   residue:main 0.35 (0.17-0.95). Anime: anticipation:release ~10:1.
 - Skeleton (skill tier, ~0.9 s + residue): wind-up 0.12-0.3 s (blade glint,
-  dark/quiet beat) -> release 1-2 frames, crescent FULL SIZE on frame 1 ->
+  dark/quiet beat) -> release 1-2 frames, crescent drawn on from a point to
+  full size in 1-3 frames (first frame <= 20 % of peak) ->
   sustain 0.2-0.3 s (rotate on, strokes shrink) -> residue 0.3-0.8 s.
 - Layers: dark under-layer + body + bright leading edge (+ glow), 5-12 curved
   stroke beams at different radii, 1-frame contact flare, sparks with gravity,
@@ -27,22 +28,23 @@ durations include cutaways; keep the ratios, fit the tier budget).
   then DIM) -> dark beat 2-6 frames -> release flash 2 frames -> beam pops to
   ~35 %, surges to full (two-stage) -> sustain 0.8-1.5 s with 2-frame
   flicker -> impact (cut wide on ultimates) -> residue in a DIFFERENT colour.
-- Layers: core cylinder (white) + outer body + rim in a complementary
-  accent, helical rings/segments, sparks, ground scorch/trench, screen grade.
+- Layers: white core + outer body + rim in a complementary accent, all
+  tapered Beam chains leaving a source ball at the hands (no cylinder walls), helical rings/segments, sparks, ground scorch/trench, screen grade.
 - Game variant: telegraph line yellow -> orange -> red (~0.9 s), peak 2
   frames (first with a dark core), decay ~0.5 s.
 
 ## impact / punch / ground slam
 - Corpus: 6; flash 83 %; 9.5 layers; residue:main 0.35 (gameplay) up to 2.4.
-- Skeleton: quiet beat 0.1-0.5 s -> DARK frame -> contact (body appears at
-  40-94 % size) -> 2-3 ESCALATING impact frames (big moves) -> shock ring
-  born at ~43 % radius, full in 0.2 s Quint Out -> residue (crater, scorch,
+- Skeleton: quiet beat 0.1-0.5 s -> DARK frame -> contact (body born from a
+  point, full in 1-3 frames; the corpus's 40-94 % start was rejected
+  2026-12-03) -> 2-3 ESCALATING impact frames (big moves) -> shock ring
+  born at ~20 % radius, full in 0.2 s Quint Out -> residue (crater, scorch,
   lingering crackle) 1.4-2.4x the hit.
 - Cool accent on a warm body; whole-world regrade on big hits.
 
 ## explosion
 - Corpus: 6; flash 67 %, 4 frames typical; 8 layers; white core 100 %.
-- Anime: KonoSuba skeleton (circles -> calm wide -> point/star/ring -> 1 white
+- Anime: the classic explosion skeleton (circles -> calm wide -> point/star/ring -> 1 white
   frame -> fireball 0.7R in 0.2 s Quart Out, 1.0R by 0.8 s -> squash to dome
   + shock rings -> held whiteout -> cooling -> mushroom -> embers).
 - Realistic: fireball from 20 % (Quad Out 0.53 s), debris swallows it at
@@ -74,7 +76,7 @@ durations include cutaways; keep the ratios, fit the tier budget).
   burning, steam).
 
 ## dash_teleport
-- Corpus: 1 (Raijin). 1-2 frame white frames with shrinking gaps (0.2 ->
+- Corpus: 1 (an anime teleport strike). 1-2 frame white frames with shrinking gaps (0.2 ->
   0.1 s), streaks wrap the target, last white decays through the accent in
   ~0.13 s, character reappears already in the end pose; total ~0.6 s.
 

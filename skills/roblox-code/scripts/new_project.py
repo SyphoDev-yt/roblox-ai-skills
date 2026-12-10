@@ -24,6 +24,7 @@ wally = "UpliftGames/wally@0.3.2"
 selene = "Kampfkarren/selene@0.28.0"
 stylua = "JohnnyMorganz/StyLua@0.20.0"
 lune = "lune-org/lune@0.8.9"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"
 """
 
 WALLY = """[package]

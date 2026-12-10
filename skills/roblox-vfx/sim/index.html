@@ -1,4 +1,4 @@
-<title>Roblox VFX Sim</title>
+﻿<title>Roblox VFX Sim</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -64,7 +64,7 @@ textarea.code{width:100%;height:calc(100% - 44px);background:var(--bg);color:var
   <button id="fwd" aria-label="Next frame">1f &#9654;</button>
   <select id="speed" aria-label="Playback speed"><option value="1">1x</option><option value="0.5">0.5x</option><option value="0.25">0.25x</option><option value="0.1">0.1x</option></select>
   <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Time">
-  <span class="time" id="time"><b>0.000 s</b> · f0</span>
+  <span class="time" id="time"><b>0.000 s</b> Â· f0</span>
 </div>
 <div class="main">
   <div class="view">
@@ -147,7 +147,7 @@ textarea.code{width:100%;height:calc(100% - 44px);background:var(--bg);color:var
     R.clearObjects();
     R.setCamera(def.camera);
     const st = def.stage || {};
-    R.setView({ ground: st.ground || "light", sky: st.sky || "day", dummy: st.dummy !== false, freeCam: false, fog: st.fog || null, dummyAt: st.dummyAt || [0, 0, 0] });
+    R.setView({ ground: st.ground || "light", sky: st.sky || "day", dummy: st.dummy !== false, freeCam: false, fog: st.fog || null, dummyAt: st.dummyAt || [0, 0, 0], lighting: st.lighting || null, grid: st.grid || null, dummyColor: st.dummyColor || null, skyTop: st.skyTop || null, skyBottom: st.skyBottom || null, brightness: st.brightness || null, device: st.device || null });
     syncChips();
     rebuild(0);
     app.sel = null;
@@ -159,7 +159,7 @@ textarea.code{width:100%;height:calc(100% - 44px);background:var(--bg);color:var
     R.clearObjects();
     app.world = new SIM.World(app.def);
     // fetch every mesh up front: a mesh is otherwise requested only when its part first shows,
-    // asynchronously, so a synchronous frame strip never saw a new mesh appear (Getsuga v2)
+    // asynchronously, so a synchronous frame strip never saw a new mesh appear (a crescent-wave move)
     for (const it of app.world.all) if (it.spec && it.spec.MeshId) R.getMesh(it.spec.MeshId);
     app.world.seek(t);
     app.t = t;
@@ -216,7 +216,7 @@ textarea.code{width:100%;height:calc(100% - 44px);background:var(--bg);color:var
     R.draw(app.world);
     const w = app.world;
     const f = Math.round(w.time * 60);
-    $("time").innerHTML = `<b>${w.time.toFixed(3)} s</b> · f${f}`;
+    $("time").innerHTML = `<b>${w.time.toFixed(3)} s</b> Â· f${f}`;
     const dur = app.def.duration || 2;
     $("scrub").value = Math.round((w.time / dur) * 1000);
     $("hud").textContent = `particles ${w.particleCount()}   frame ${f}   ${(app.def.name || "")}`;
@@ -336,7 +336,7 @@ textarea.code{width:100%;height:calc(100% - 44px);background:var(--bg);color:var
     const it = app.world.byPath[app.sel] || app.world.find(app.sel);
     const x = specs().find((y) => y.p === app.sel);
     if (!it || !x) { box.innerHTML = ""; return; }
-    const rows = [`<div class="hdr">${it.Name} · ${it.ClassName}</div>`];
+    const rows = [`<div class="hdr">${it.Name} Â· ${it.ClassName}</div>`];
     const keys = Object.keys(it.p).filter((k) => !(k === "CFrame" && false));
     keys.sort();
     for (const k of keys) {
@@ -387,7 +387,7 @@ textarea.code{width:100%;height:calc(100% - 44px);background:var(--bg);color:var
   function renderTimeline() {
     const evs = (app.def.timeline || []).slice().sort((a, b) => (a.t || 0) - (b.t || 0));
     $("p-timeline").innerHTML = `<div class="note">Edit timing in the JSON tab. Frames are at 60 fps.</div>` + evs.map((e) => {
-      const what = e.do === "tween" ? `${e.target}.${e.prop} → ${JSON.stringify(e.to)} (${e.time}s ${e.style || "Quad"})` : e.do === "set" ? `${e.target}.${e.prop} = ${JSON.stringify(e.value)}` : e.do === "emit" ? `${e.target} ×${e.count || 1}` : (e.target || "") + (e.amp ? ` amp ${e.amp}` : "");
+      const what = e.do === "tween" ? `${e.target}.${e.prop} â†’ ${JSON.stringify(e.to)} (${e.time}s ${e.style || "Quad"})` : e.do === "set" ? `${e.target}.${e.prop} = ${JSON.stringify(e.value)}` : e.do === "emit" ? `${e.target} Ã—${e.count || 1}` : (e.target || "") + (e.amp ? ` amp ${e.amp}` : "");
       return `<div class="ev"><span class="t">f${Math.round((e.t || 0) * 60)}</span><span class="a">${e.do}</span><span>${what}</span></div>`;
     }).join("");
   }
@@ -395,3 +395,4 @@ textarea.code{width:100%;height:calc(100% - 44px);background:var(--bg);color:var
   loadIndex().then(() => requestAnimationFrame(loop)).catch((err) => { $("warn").textContent = "Could not load effects: " + err.message; requestAnimationFrame(loop); });
 })();
 </script>
+

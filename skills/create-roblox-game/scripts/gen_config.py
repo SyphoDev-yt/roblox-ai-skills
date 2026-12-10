@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Emit `src/shared/Config/GameConfig.luau` from `design/game.json` `config`.
 
-    python gen_config.py --dir <game folder>
+    python gen_config.py --dir ~/Projects/CoinDash
 
-WHY THIS EXISTS (found in the code stage of an incremental game).
+WHY THIS EXISTS (2026-09-18, an incremental game, section 2).
 The contract already holds every tunable, and the skill's fifth standing rule
 says a balance pass must be a data edit and never a code edit. Before this
 script the two were retyped into Luau by hand, which is the same class of defect
@@ -11,7 +11,7 @@ as a typed mesh bound: the Luau and the JSON drift, the economy sim keeps
 measuring the JSON, and the game ships the stale copy. Measured on this project:
 `design/game.json` carries a 16-row upgrade table and a 10-row gate table whose
 values came out of a bisecting calibrator, so a single mistyped exponent would
-have silently moved a progression gate by tens of minutes with every gate still green.
+have silently moved the Heartroot by tens of minutes with every gate still green.
 
 So the Luau is GENERATED and carries a "do not edit" banner naming this script.
 `--check` re-generates to a string and exits 1 if the file on disk differs, so a

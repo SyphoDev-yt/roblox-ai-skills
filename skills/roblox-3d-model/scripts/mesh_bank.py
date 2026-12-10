@@ -64,6 +64,10 @@ def load_rows(path: Path) -> list[dict]:
     for r in rows:
         if not r.get("name"):
             continue
+        # 2026-11-09: also accept install_templates.py's / create-roblox-game's camelCase manifest keys.
+        r["model_id"] = r.get("model_id") or r.get("modelId")
+        r["image_id"] = r.get("image_id") or r.get("textureImageId") or r.get("textureId")
+        r["mesh_id"] = r.get("mesh_id") or r.get("meshId")
         out.append(r)
     return out
 

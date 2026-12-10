@@ -27,7 +27,7 @@ keep the ones that look like a Studio document window, rather than trusting
 Windows' choice of one.
 
     place_state.py                      # SAVED <path> / PUBLISHED / UNSAVED
-    place_state.py --place-id 1234567890  # accept a published place as recoverable
+    place_state.py --place-id 8159...   # accept a published place as recoverable
     place_state.py --json
 
 `--place-id` also reads the `ROBLOX_PLACE_ID` environment variable. Pass the id
@@ -114,9 +114,39 @@ def parse(title: str, place_id: int = 0) -> dict:
 def resolve_place_id(cli_value: str | None) -> int:
     raw = cli_value if cli_value is not None else os.environ.get("ROBLOX_PLACE_ID", "")
     try:
-        return int(str(raw).strip() or 0)
+        pid = int(str(raw).strip() or 0)
     except ValueError:
+        pid = 0
+    return pid or place_id_from_studio()
+
+
+def place_id_from_studio() -> int:
+    """Ask Studio's own MCP which place is open, when nobody passed an id.
+
+    DEFECT IT EXISTS FOR (2026-10-07, a creature game, section 1): preflight reported
+    "place is UNSAVED and unpublished" while the open place was PUBLISHED
+    (minted by hand by the user). A published place's window
+    title carries its name, not a path, and no id had been passed, so the check
+    could not see it. The run then spent five screen actions trying to save a
+    place that was already safe, and the user had to say "it's already saved on
+    roblox, stop". list_roblox_studios names each place as "<name> (placeId: N)",
+    so the answer was one MCP call away. Returns 0 when there is no single
+    published place to report.
+    """
+    import re  # noqa: PLC0415
+    try:
+        import studio_mcp  # noqa: PLC0415
+        c = studio_mcp.Client()
+        try:
+            ok, text = c.tool("list_roblox_studios", {})
+        finally:
+            c.close()
+        names = [s.get("name") or "" for s in json.loads(text).get("studios", [])] if ok else []
+    except Exception:  # noqa: BLE001 - no MCP means "unknown", which is 0
         return 0
+    ids = {int(m.group(1)) for n in names if (m := re.search(r"placeId:\s*(\d+)", n))}
+    ids.discard(0)
+    return ids.pop() if len(ids) == 1 else 0
 
 
 def state(place_id: int = 0) -> tuple[bool, str, list[dict]]:

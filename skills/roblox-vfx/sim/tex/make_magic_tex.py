@@ -1,4 +1,4 @@
-"""Textures for the magic-move batch (build_moves2.py), on the vfxtex rules:
+"""Textures for magic moves (spells, circles, glyphs), on the vfxtex rules:
 hard 1 px edges plus a halo, values not flat, irregular on purpose.
 
     python make_magic_tex.py      # hex_shield, hex_cell, petal_2x2, glyph_2x2

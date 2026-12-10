@@ -52,7 +52,7 @@ def _lock(node):
     """Effects held in a hand must move WITH it: LockedToPart on every emitter
     under a following part, unless the builder chose otherwise (inward
     gathering sparks are fine either way). Without it the orb stays behind
-    when the body lunges (found on the Rasengan study)."""
+    when the body lunges (found on an orb-in-hand study)."""
     for c in node.get("children", []):
         if c.get("class") == "ParticleEmitter":
             c["props"].setdefault("LockedToPart", True)
@@ -136,7 +136,7 @@ POSES = {
     "punch": {"Torso": [10, -30, 0], "RightArm": [92, 0, 0], "LeftArm": [-25, 0, -18], "RightLeg": [-25, 0, 10], "LeftLeg": [30, 0, -10]},
     "crouch_low": {"Torso": [30, 0, 0], "Head": [-25, 0, 0], "RightArm": [-15, 0, 30], "LeftArm": [-15, 0, -30], "RightLeg": [-40, 0, 15], "LeftLeg": [-40, 0, -15]},
     "land_pose": {"Torso": [10, 60, 0], "Head": [0, -50, 0], "RightArm": [20, 0, 70], "LeftArm": [60, 0, -10], "RightLeg": [-20, 0, 20], "LeftLeg": [20, 0, -20]},
-    # magic / weapon batch (build_moves2.py)
+    # magic / weapon poses
     "cast_fwd": {"Torso": [0, -12, 0], "RightArm": [90, 0, -4], "LeftArm": [40, 0, 30], "RightLeg": [-10, 0, 10], "LeftLeg": [12, 0, -10]},
     "cast_both": {"Torso": [-4, 0, 0], "RightArm": [88, 0, -14], "LeftArm": [88, 0, 14], "RightLeg": [-8, 0, 12], "LeftLeg": [10, 0, -12]},
     "arm_up": {"Torso": [-8, 0, 0], "Head": [-20, 0, 0], "RightArm": [170, 0, -8], "LeftArm": [20, 0, -20], "RightLeg": [0, 0, 10], "LeftLeg": [0, 0, -10]},

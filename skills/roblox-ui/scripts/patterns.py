@@ -17,6 +17,17 @@ drawn here from geometry.
   dots     a regular dot grid, tiled (frame borders)
   clouds   curling spiral clouds, tiled (store cards)
   grain    soft mottled noise, tiled (parchment-like cards)
+
+MOTIF TILES. Many games print THEIR OWN motif faintly (a mascot head or a paw print
+at about 4% opacity) rather than generic dots. `motif` builds that tile from any game icon or
+render (its alpha becomes a white silhouette, two staggered copies per tile, each
+turned a little):
+
+    python patterns.py motif --from render_dummy.png --name dummy --out <icons dir>
+
+Any `pattern_<name>.png` in a directory listed in EXTRA_DIRS (ui_build adds its
+--icons dir) is then usable as {"pattern": {"name": "<name>", ...}}, in the PNG and
+in the model (uploaded with the icons, like the built-in tiles).
 """
 from __future__ import annotations
 
@@ -119,12 +130,23 @@ def _grain(n: int) -> Image.Image:
 
 MAKERS = {"sheen": _sheen, "stripes": _stripes, "dots": _dots, "clouds": _clouds, "grain": _grain}
 _CACHE: dict[str, Image.Image] = {}
+EXTRA_DIRS: list[Path] = []  # searched for pattern_<name>.png (motif tiles); ui_build adds its --icons dir
 
 
 def tile(name: str) -> Image.Image:
     """White RGBA tile; alpha carries the pattern."""
     if name not in MAKERS:
-        raise ValueError(f"unknown pattern {name!r}; have {', '.join(NAMES)}")
+        if name in _CACHE:
+            return _CACHE[name]
+        for d in EXTRA_DIRS:
+            f = Path(d) / f"pattern_{name}.png"
+            if f.exists():
+                im = Image.open(f).convert("RGBA")
+                white = Image.new("RGBA", im.size, (255, 255, 255, 0))
+                white.putalpha(im.getchannel("A"))
+                _CACHE[name] = white
+                return white
+        raise ValueError(f"unknown pattern {name!r}; have {', '.join(NAMES)} or pattern_<name>.png in {EXTRA_DIRS}")
     if name not in _CACHE:
         a = MAKERS[name](TILE)
         im = Image.new("RGBA", (TILE, TILE), (255, 255, 255, 0))
@@ -133,7 +155,40 @@ def tile(name: str) -> Image.Image:
     return _CACHE[name]
 
 
+def motif(src: Path, size: int = TILE, scale: float = 0.42, turn: float = 14.0) -> Image.Image:
+    """A tile from a game's own art: its alpha as a white silhouette, two staggered copies (one turned +turn, one -turn),
+    so the repeat reads as a wallpaper, not a grid. Tile seams are safe: copies sit inside their half of the tile."""
+    art = Image.open(src).convert("RGBA")
+    a = art.getchannel("A").point(lambda v: 255 if v > 90 else 0)
+    bbox = a.getbbox()
+    a = a.crop(bbox)
+    side = int(size * scale)
+    a.thumbnail((side, side), Image.LANCZOS)
+    out = Image.new("L", (size, size), 0)
+    for (cx, cy), ang in (((0.27, 0.27), turn), ((0.73, 0.73), -turn)):
+        r = a.rotate(ang, resample=Image.BICUBIC, expand=True)
+        out.paste(r, (int(cx * size - r.width / 2), int(cy * size - r.height / 2)), r)
+    im = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    im.putalpha(out)
+    return im
+
+
 def main() -> int:
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "motif":
+        ap = argparse.ArgumentParser(prog="patterns.py motif")
+        ap.add_argument("motif")
+        ap.add_argument("--from", dest="src", required=True, help="a game icon or render with alpha")
+        ap.add_argument("--name", required=True)
+        ap.add_argument("--out", required=True)
+        ap.add_argument("--scale", type=float, default=0.42)
+        ap.add_argument("--turn", type=float, default=14.0)
+        a = ap.parse_args()
+        out = Path(a.out)
+        out.mkdir(parents=True, exist_ok=True)
+        motif(Path(a.src), scale=a.scale, turn=a.turn).save(out / f"pattern_{a.name}.png")
+        print("wrote", out / f"pattern_{a.name}.png")
+        return 0
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     a = ap.parse_args()

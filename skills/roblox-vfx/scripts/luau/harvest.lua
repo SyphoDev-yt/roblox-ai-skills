@@ -20,6 +20,55 @@ if not root then
 	return "error"
 end
 
+-- SCRIPT SWEEP (added 2026-12-02). Creator Store packs can carry scripts:
+-- backdoors (require(<asset id>), loadstring, getfenv), purchase prompts and
+-- teleports. The harvest only READS emitters, but the pack sits in the place, and
+-- one press of Play runs whatever it shipped. List every script under the root,
+-- flag the dangerous patterns, and say so BEFORE anyone plays this place.
+-- Nothing is deleted here: removing a script is a decision for the person.
+local RISK = {
+	{ "require%s*%(%s*%d", "require(<asset id>) loads remote code" },
+	{ "loadstring", "loadstring" },
+	{ "getfenv", "getfenv" },
+	{ "setfenv", "setfenv" },
+	{ "HttpService", "HttpService" },
+	{ "InsertService", "InsertService" },
+	{ "MarketplaceService", "purchase prompts" },
+	{ "TeleportService", "teleports" },
+	{ "string%.char%s*%(", "string.char (obfuscation)" },
+	{ "\\%d%d%d\\%d%d%d", "escaped byte strings (obfuscation)" },
+}
+do
+	local n, flagged = 0, 0
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") then
+			n = n + 1
+			local src = ""
+			pcall(function() src = d.Source end)
+			local why = {}
+			for _, r in ipairs(RISK) do
+				if string.find(src, r[1]) then table.insert(why, r[2]) end
+			end
+			local longest = 0
+			for line in string.gmatch(src, "[^\n]+") do
+				if #line > longest then longest = #line end
+			end
+			if longest > 500 then table.insert(why, "a " .. longest .. "-char line (packed code)") end
+			local enabled = "n/a"
+			pcall(function() enabled = tostring(not d.Disabled) end)
+			if #why > 0 then
+				flagged = flagged + 1
+				print(("SCRIPT_FLAG %s | %s | enabled=%s | %s"):format(d:GetFullName(), d.ClassName, enabled,
+					table.concat(why, "; ")))
+			else
+				print(("SCRIPT %s | %s | enabled=%s | %d chars"):format(d:GetFullName(), d.ClassName, enabled, #src))
+			end
+		end
+	end
+	print(("HARVEST_SCRIPTS found=%d flagged=%d%s"):format(n, flagged,
+		flagged > 0 and "  DO NOT PLAY THIS PLACE until each flagged script is read and removed or cleared" or ""))
+end
+
 local VFX_CLASSES = { ParticleEmitter = true, Beam = true, Trail = true, PointLight = true }
 
 -- The container is the atomic recipe: nearest ancestor that is a BasePart or a

@@ -20,6 +20,25 @@ KAGGLE GOTCHAS this script is written around:
   - internet must be enabled on the kernel or the weight download dies at the
     first from_pretrained, several minutes in.
   - a script kernel has a 12 hour ceiling and writes to /kaggle/working only.
+
+PYTHON 3.13 REPIN, 2026-10-17. Kaggle's image moved to Python 3.13 / torch 2.11
+on 2026-10-08 and the run died inside pip install while `kernels status` kept
+saying RUNNING for over an hour. Checked offline with
+`pip download --only-binary=:all: --python-version 3.13 --abi cp313`, FIVE pins
+had no cp313 build, not just the one that was noticed:
+    rembg==2.0.60      Requires-Python <3.13. DROPPED: grep of all 48 .py files in
+                       Stable3DGen finds no `rembg` - background removal is
+                       BiRefNet. The current rembg (2.0.85) would also demand
+                       numpy>=2.3 and pillow>=12, so repinning it would have
+                       broken two other pins. onnxruntime went with it.
+    numpy==1.26.4      no cp313 wheel -> numpy==2.1.3 (first with cp313)
+    xatlas==0.0.9      -> 0.0.11
+    pymeshfix==0.17.0  -> 0.17.2 (abi3)
+    torch 2.5.1 cu121  no cp313 wheel -> torch 2.7.1 cu126 (still carries sm_60
+                       for the P100) + xformers 0.0.31.post1 (requires torch==2.7.1)
+A torch with no known xformers pin (Kaggle's 2.11) is now ALSO replaced, because
+"letting pip resolve" xformers against a frozen torch fails at install.
+Read the kernel LOG for "[install] PASS pip step", never the status.
 """
 
 # KAGGLE IS OFF (2026-10-19). Kaggle's Terms of Use allow only personal, non-commercial use, and
@@ -29,14 +48,6 @@ KAGGLE GOTCHAS this script is written around:
 import sys as _kaggle_off_sys  # noqa: E402
 
 _kaggle_off_sys.exit("Kaggle is OFF (2026-10-19). Kaggle's terms allow only personal, non-commercial, ML/data-science use, and running this pipeline there got an account banned for resource abuse. Do not use Kaggle, and never make a second Kaggle account. See the notice at the top of roblox-3d-model's SKILL.md for the routes to use instead.")
-
-
-import sys as _sys
-if __name__ == "__main__" and any(a in ("-h", "--help") for a in _sys.argv[1:]):
-    # This file is a Kaggle kernel: it installs packages and runs on import.
-    # Asking it for help on your own machine must never do that.
-    print(__doc__)
-    raise SystemExit(0)
 
 
 import gc
@@ -49,7 +60,7 @@ import traceback
 from pathlib import Path
 
 # FRAGMENTATION, NOT A LEAK. Measured 2026-09-28 (25 assets on a T4):
-# Bush, PicnicBasket and Sandwich died "CUDA out of memory ... 14.8 MiB free" in
+# Bush, Basket and Sandwich died "CUDA out of memory ... 14.8 MiB free" in
 # the middle of the batch while assets before AND after them succeeded, so it is
 # not the accumulating leak the sheep hit. Expandable segments let the caching
 # allocator reuse fragmented blocks. Must be set before torch is first imported.
@@ -76,6 +87,22 @@ REPO_DIR = Path("/kaggle/working/Stable3DGen")
 os.environ.setdefault("CUMM_DISABLE_JIT", "1")
 os.environ.setdefault("SPCONV_DISABLE_JIT", "1")
 
+# Python-version-dependent pins (2026-10-17, Kaggle moved to 3.13): every pin
+# here was checked for a cp313 manylinux wheel with `pip download`.
+PY313 = sys.version_info >= (3, 13)
+NUMPY_PIN = "numpy==2.1.3" if PY313 else "numpy==1.26.4"
+XATLAS_PIN = "xatlas==0.0.11" if PY313 else "xatlas==0.0.9"
+PYMESHFIX_PIN = "pymeshfix==0.17.2" if PY313 else "pymeshfix==0.17.0"
+# torch build installed when the session torch is unusable (wrong arch, or no
+# known xformers pin). cu121 2.5.1 has no cp313 wheel; cu126 2.7.1 does and
+# still ships Pascal (sm_60) kernels.
+TORCH_FIX = ("torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 "
+             "--index-url https://download.pytorch.org/whl/cu126") if PY313 else (
+             "torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 "
+             "--index-url https://download.pytorch.org/whl/cu121")
+XFORMERS_KNOWN = {"2.5.1": "0.0.28.post3", "2.4.0": "0.0.27.post2",
+                  "2.6.0": "0.0.29.post3", "2.7.1": "0.0.31.post1"}
+
 # Matches the Hi3DGen Space's requirements.txt, minus the torch/torchvision pins
 # (see the gotcha above) and minus gradio/spaces, which only the demo UI needs.
 PACKAGES = [
@@ -84,12 +111,14 @@ PACKAGES = [
     # for the ninja failure - it was tried as that theory and changed nothing.
     # The ninja failure was cumm's editable-install misdetection; see the
     # CUMM_DISABLE_JIT note at the top.
-    "numpy==1.26.4",
+    NUMPY_PIN,
     "huggingface-hub", "diffusers==0.35.0", "accelerate==1.2.1", "kornia==0.8.0",
     "timm", "pillow==10.4.0", "imageio==2.36.1", "imageio-ffmpeg==0.5.1",
     "easydict==1.13", "opencv-python-headless==4.10.0.84", "scipy==1.14.1",
-    "rembg==2.0.60", "onnxruntime==1.20.1", "trimesh==4.5.3", "xatlas==0.0.9",
-    "pyvista==0.44.2", "pymeshfix==0.17.0", "igraph==0.11.8",
+    # rembg + onnxruntime dropped 2026-10-17: nothing in Stable3DGen imports
+    # rembg, and rembg==2.0.60 has no Python 3.13 build (see the docstring).
+    "trimesh==4.5.3", XATLAS_PIN,
+    "pyvista==0.44.2", PYMESHFIX_PIN, "igraph==0.11.8",
     "transformers==4.46.3", "einops",
     # xformers is NOT optional and NOT here - it is installed separately by
     # xformers_pin() so its version can be matched to the torch that survived the
@@ -224,7 +253,7 @@ def write_constraints() -> str:
     )
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     found = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else {}
-    pins = ["numpy==1.26.4"] + [f"{n}=={v}" for n, v in found.items()]
+    pins = [NUMPY_PIN] + [f"{n}=={v}" for n, v in found.items()]
     path = "/kaggle/working/constraints.txt"
     Path(path).write_text(chr(10).join(pins) + chr(10))
     print(f"[pip] constraints: {pins}", flush=True)
@@ -239,7 +268,7 @@ def xformers_pin() -> str:
     then crashes on a symbol mismatch.
     """
     base = torch_info().get("version", "").split("+")[0]
-    known = {"2.5.1": "0.0.28.post3", "2.4.0": "0.0.27.post2", "2.6.0": "0.0.29.post3"}
+    known = XFORMERS_KNOWN
     pin = known.get(base)
     if pin:
         print(f"[pip] torch {base} -> xformers {pin}", flush=True)
@@ -262,6 +291,9 @@ def install(constraints: str) -> None:
     install_spconv(constraints)
     sh(f"pip install -q -c {constraints} " + " ".join(f'"{p}"' for p in PACKAGES))
     sh(f'pip install -q -c {constraints} "{xformers_pin()}"')
+    # The proof line. sh() raises on a non-zero pip, so reaching here means the
+    # install step passed; grep the LOG for it, never trust `kernels status`.
+    print(f"[install] PASS pip step (python {sys.version.split()[0]})", flush=True)
 
     if not REPO_DIR.exists():
         sh(f"git clone --recursive https://github.com/Stable-X/Stable3DGen.git {REPO_DIR}")
@@ -437,20 +469,21 @@ def ensure_torch_matches_gpu() -> None:
     print(f"[torch] {info['name']} is {arch}; installed torch supports {info['archs']}",
           flush=True)
 
-    if arch in info["archs"]:
+    base = torch_info().get("version", "").split("+")[0]
+    if arch in info["archs"] and base in XFORMERS_KNOWN:
         print("[torch] compatible, no reinstall needed", flush=True)
         return
 
-    print(f"[torch] {arch} NOT supported by the installed torch. Installing a cu121 "
-          "build, which still carries Pascal kernels.", flush=True)
+    print(f"[torch] python {sys.version.split()[0]}, torch {base}, {arch}: "
+          f"supported={arch in info['archs']}, xformers pin known="
+          f"{base in XFORMERS_KNOWN}. Installing: {TORCH_FIX}", flush=True)
     # torchaudio MUST come along at the matching version. MEASURED: replacing only
     # torch and torchvision leaves the preinstalled torchaudio 2.10.0+cu128 in
     # place, and it is ABI-bound to the torch it shipped with. diffusers imports it
     # transitively, so the run dies on
     #   libtorchaudio.so: undefined symbol: aoti_torch_memory_format_preserve_format
     # which names neither torch nor the GPU and looks nothing like the real cause.
-    sh("pip install -q torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 "
-       "--index-url https://download.pytorch.org/whl/cu121")
+    sh(f"pip install -q {TORCH_FIX}")
 
 
 def find_images() -> list[Path]:

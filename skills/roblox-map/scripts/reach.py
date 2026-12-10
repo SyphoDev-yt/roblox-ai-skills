@@ -422,15 +422,24 @@ def analyse(rmap, res=4.0):
         c.id = i
     comps = live
 
-    # Spawn components: the component holding the node nearest each spawn.
+    # Spawn components: the component of the surface a player spawning there lands
+    # on, i.e. among nodes within plan reach, the HIGHEST one not above the spawn
+    # (+3 studs of tolerance). Plan distance alone picked a lid or roof right over
+    # the spawn on a real map and flooded from the wrong
+    # component; plan distance is only the fallback when nothing lies below.
     spawn_ids = set()
     for s in rmap.spawns:
         best, bestd = None, 1e18
+        land, landy = None, -1e18
         for c in comps:
             for n in c.nodes:
                 d = vdist((s[0], n.y, s[2]), (n.x, n.y, n.z))
                 if d < bestd:
                     best, bestd = c.id, d
+                if d <= res * 2.0 and n.y <= s[1] + 3.0 and n.y > landy:
+                    land, landy = c.id, n.y
+        if land is not None:
+            best, bestd = land, 0.0
         if best is None or bestd > res * 2.0:
             notes.append(f"spawn {s} has no standable surface within {res * 2:.0f} studs")
         if best is not None:

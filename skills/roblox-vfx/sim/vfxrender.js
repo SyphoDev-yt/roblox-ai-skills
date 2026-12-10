@@ -1,4 +1,4 @@
-/* vfxrender.js - draws a VFXSIM.World with three.js r128.
+﻿/* vfxrender.js - draws a VFXSIM.World with three.js r128.
  *
  * Blend model (the one property that decides how an effect reads):
  * Roblox's LightEmission interpolates normal alpha blending (0) and additive
@@ -31,30 +31,104 @@
     void main(){ vA=uvA; vB=uvB; vC=rgba; vBl=blend;
       gl_Position = projectionMatrix * viewMatrix * vec4(position,1.0); }`;
   const PFRAG = `
-    uniform sampler2D map; uniform float le; uniform float hasMap;
+    uniform sampler2D map; uniform float le; uniform float hasMap; uniform float tone; uniform float lf;
     varying vec2 vA; varying vec2 vB; varying vec4 vC; varying float vBl;
     void main(){
       vec4 t = hasMap > 0.5 ? mix(texture2D(map,vA), texture2D(map,vB), vBl) : vec4(1.0);
       float a = t.a * vC.a;
       if (a < 0.002) discard;
-      gl_FragColor = vec4(t.rgb * vC.rgb * a, a * (1.0 - le));
+      if (tone > 0.5) {
+        // stage "brightness": "studio" (opt-in). MEASURED in Studio 2026-11-28 on a 96-cell Brightness x LightEmission
+        // grid (default Baseplate lighting): the engine blends in HDR and tone-maps, so Brightness 1 is DIM and 10-40 is
+        // saturated colour, not white. Fit (rms 15.5 of 255): display = T(alpha * colourLinear * Brightness * 0.637 + ...),
+        // T(x) = 1 - exp(-x^1.314). Here only the emission is tone-mapped; layers still add in display space, so a
+        // stack of bright layers clips sooner than Studio. Negative LightEmission darkens what is behind (alpha up to 2a).
+        vec3 base = pow(max(t.rgb * vC.rgb / max(lf, 0.0001), vec3(0.0)), vec3(2.2));
+        vec3 x = base * lf * 0.637 * a;
+        vec3 y = vec3(1.0) - exp(-pow(x, vec3(1.314)));
+        gl_FragColor = vec4(pow(y, vec3(1.0 / 2.2)), clamp(a * (1.0 - le), 0.0, 1.0));
+      } else {
+        gl_FragColor = vec4(t.rgb * vC.rgb * a, a * (1.0 - le));
+      }
     }`;
 
   // SurfaceAppearance on a MeshPart: ColorMap (alpha used only when AlphaMode
   // is Transparency) tinted by Color, lit by a simple sun/sky term, plus
   // EmissiveMask * EmissiveTint pushes toward white with a saturating curve in EmissiveStrength,
   // capped at 1 (no HDR, so no bloom), as measured in Roblox.
-  const SA_VERT = `varying vec2 vUv; varying vec3 vN;
-    void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
+  // ForceField MeshPart WITH a TextureID (2026-11-11): additive texture x Color, brighter at grazing
+  // angles (a fresnel rim), which is how Roblox ForceField meshes read (glowing translucent shards, swirl shells, slash
+  // ribbons). CALIBRATE: rim strength and curve are by eye, not yet measured in Studio. Untextured ForceField is unchanged.
+  // rim: [face-on gain, rim gain, exponent]; default [0.5, 1.4, 2.2]. A part may set "FFRim" (sim-only, opt-in,
+  // 2026-11-12) for a ForceField whose face-on is near invisible and whose grazing edges glow (dome-base crescents).
+  const FF_FRAG = `uniform sampler2D map; uniform vec3 col; uniform float opacity; uniform vec3 camPos; uniform vec3 rim;
+    varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    void main(){ vec4 t=texture2D(map,vUv); vec3 V=normalize(camPos-vW); float fr=pow(1.0-abs(dot(normalize(vN),V)),rim.z);
+      float k=(rim.x+rim.y*fr)*opacity; gl_FragColor=vec4(col*t.rgb*t.a*k,1.0); }`;
+  const SA_VERT = `varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); vW=(modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
+  // Glass refraction (2026-12-01, roblox-shader-fx; calibrated by eye in Studio at QualityLevel 21 on a striped wall):
+  //  - Transparency 0.25 milky; 0.5-0.75 a lens that MAGNIFIES what is behind (stripes ~1.4x wider); 0.95 weak.
+  //  - Transparency > 1 WITH a Highlight child (fill + outline transparency 1) = the "hidden glass": no surface, a strong
+  //    fisheye warp that grows with Transparency (1.2 weak and shifted, 2 strong, 4 stronger, 8 chaotic rings).
+  //    Without the Highlight it is invisible and does nothing. Spheres lens; flat blocks / end-on cylinders barely bend.
+  //  - Glass shows only OPAQUE things behind it: particles, beams and see-through parts behind it VANISH (measured).
+  //  - Not on mobile (Roblox staff, 2025) and weak or absent at low quality: stage "device": "mobile" previews that.
+  // CALIBRATE: the offset scale and the ring wrap are by eye, not measured pixel for pixel.
+  // The bend is done in WORLD space so it scales with the object: each fragment shows what lies at its surface point
+  // pushed INTO the object along the normal by m x its radius (m 0.3 = a 1.4x magnifying lens; m > 1 passes the centre
+  // and inverts, which is the hidden glass's fisheye). A face square to the camera pushes along the view ray = no bend,
+  // which is why flat blocks barely distort in Studio.
+  const GLASS_FRAG = `uniform sampler2D bg; uniform mat4 pv; uniform float k; uniform float rad; uniform float tint; uniform vec3 col; uniform float hidden; uniform vec3 ctr;
+    varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    void main(){
+      vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
+      float ndv = clamp(dot(N, V), 0.0, 1.0);
+      vec2 suv;
+      if (hidden > 0.5) {
+        // hidden glass, recalibrated 2026-12-01 (Studio Level 21, roblox-shader-fx references/calibration/
+        // rift_warp_*.jpg): it MINIFIES - each point shows a wider patch of what is behind, squeezed toward the lens
+        // centre, more at the rim (bright lines behind it curl into the middle; dark surroundings shrink into a dark disc
+        // when strong). No rim, no stripes. The old ring/stripe wrap was by eye on a striped wall and drew a chrome edge.
+        vec4 qc = pv * vec4(ctr, 1.0);
+        vec2 sc = qc.xy / max(qc.w, 1e-4) * 0.5 + 0.5;
+        vec4 q0 = pv * vec4(vW, 1.0);
+        vec2 sp = q0.xy / max(q0.w, 1e-4) * 0.5 + 0.5;
+        float r2 = 1.0 - ndv * ndv;
+        suv = sc + (sp - sc) * (1.0 + k * (0.4 + 0.8 * r2));
+      } else {
+        vec4 q = pv * vec4(vW - N * rad * k, 1.0);
+        suv = q.xy / max(q.w, 1e-4) * 0.5 + 0.5;
+      }
+      suv = 1.0 - abs(1.0 - mod(suv, 2.0));
+      vec3 c = texture2D(bg, clamp(suv, 0.001, 0.999)).rgb;
+      c = mix(c, col * 0.9 + 0.1, tint);
+      vec3 L = normalize(vec3(0.45, 0.8, 0.35));
+      float spec = pow(max(dot(reflect(-V, N), L), 0.0), 80.0);
+      float fr = pow(1.0 - ndv, 3.0) * (hidden > 0.5 ? 0.0 : 0.25);
+      gl_FragColor = vec4(c + spec * (hidden > 0.5 ? 0.3 : 0.9) + fr, 1.0); }`;
+  // nL > 0 only when the stage asks for Future-style lighting ("lighting": "future", added 2026-11-11): Point/SpotLights
+  // then light SurfaceAppearance meshes too (Roblox does; before this the sim ignored them on SA meshes). Falloff mirrors
+  // three's non-physical punctual light with decay 1, the same term the Lambert/Phong surfaces get, so the two agree.
   const SA_FRAG = `uniform sampler2D map; uniform float hasMap; uniform sampler2D emask; uniform float hasMask;
     uniform vec3 tint; uniform vec3 partColor; uniform vec3 eTint; uniform float eStr; uniform float opacity; uniform float alphaMode; uniform float ambient;
-    varying vec2 vUv; varying vec3 vN;
+    uniform int nL; uniform vec3 lPos[8]; uniform vec3 lCol[8]; uniform float lRange[8]; uniform vec3 lDir[8]; uniform float lCos[8];
+    varying vec2 vUv; varying vec3 vN; varying vec3 vW;
     void main(){
       vec4 t = hasMap > 0.5 ? texture2D(map, vUv) : vec4(1.0);
       vec3 base = alphaMode > 0.5 ? t.rgb : mix(partColor, t.rgb, t.a);
       // ambient: 1 by day, lower at night (Studio round 2: unlit surfaces go much darker at ClockTime 0)
       float lam = ambient * (0.62 + 0.38 * max(dot(normalize(vN), normalize(vec3(0.5,1.0,0.35))), 0.0));
-      vec3 c = base * tint * lam;
+      vec3 acc = vec3(0.0);
+      vec3 N = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+      for (int i = 0; i < 8; i++) {
+        if (i >= nL) break;
+        vec3 L = lPos[i] - vW; float d = length(L); L /= max(d, 1e-4);
+        float att = clamp(1.0 - d / lRange[i], 0.0, 1.0); att *= att;
+        if (lCos[i] > -1.5) att *= smoothstep(lCos[i], mix(lCos[i], 1.0, 0.55), dot(-L, lDir[i]));
+        acc += lCol[i] * max(dot(N, L), 0.0) * att;
+      }
+      vec3 c = base * tint * (lam + acc);
       float m = hasMask > 0.5 ? texture2D(emask, vUv).r * texture2D(emask, vUv).a : 0.0;
       // Roblox SurfaceAppearance emissive saturates and never reaches HDR (measured 2026-10-27:
       // lum 114 / 195 / 222 at strength 0 / 1 / 2.5, no bloom halo even with BloomEffect on).
@@ -137,7 +211,18 @@
     }
     ready() {
       return new Promise((res) => {
-        const tick = () => (this.pending <= 0 ? res() : setTimeout(tick, 30));
+        // a hidden pane throttles setTimeout to a crawl: poll through a MessageChannel then (2026-11-11)
+        const mc = new MessageChannel();
+        const t0 = performance.now();
+        let last = t0;
+        const tick = () => {
+          if (this.pending <= 0) return res();
+          if (!document.hidden) return setTimeout(tick, 30);
+          const now = performance.now();
+          if (now - last < 25) { mc.port2.postMessage(0); return; }
+          last = now; mc.port2.postMessage(0);
+        };
+        mc.port1.onmessage = tick;
         tick();
       });
     }
@@ -151,7 +236,8 @@
         vertexShader: "varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
         fragmentShader: "uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ gl_FragColor=vec4(mix(bottom,top,clamp(p.y*1.6,0.0,1.0)),1.0); }",
       });
-      s.add(new T.Mesh(skyGeo, this.skyMat));
+      this.skyMesh = new T.Mesh(skyGeo, this.skyMat);
+      s.add(this.skyMesh);
       this.hemi = new T.HemisphereLight(0xdfe8ff, 0x6d6a66, 0.5);
       s.add(this.hemi);
       this.sun = new T.DirectionalLight(0xffffff, 0.5);
@@ -168,6 +254,7 @@
       this.gridTex.repeat.set(64, 64);
       this.groundMat = new T.MeshLambertMaterial({ map: this.gridTex, color: 0xa3a2a5 });
       const ground = new T.Mesh(new T.PlaneGeometry(4096, 4096), this.groundMat);
+      this.groundMesh = ground;
       this.gridTex.repeat.set(512, 512);
       ground.rotation.x = -Math.PI / 2;
       s.add(ground);
@@ -188,18 +275,84 @@
     }
     setView(v) {
       Object.assign(this.view, v);
+      this._dimNow = undefined;
       const g = this.view.ground;
       this.groundMat.color.set(g === "dark" ? 0x2a2c30 : g === "grass" ? 0x4b8f3a : 0xa3a2a5);
       const night = this.view.sky === "night";
-      this.skyMat.uniforms.top.value.set(night ? 0x05070d : 0x4d85d9);
-      this.skyMat.uniforms.bottom.value.set(night ? 0x141824 : 0x9ebde0);
-      this.hemi.intensity = night ? 0.2 : 0.5;
-      this.sun.intensity = night ? 0.1 : 0.5;
+      // "overcast" (2026-11-11): pale grey sky, soft light. Opt-in; day/night unchanged.
+      const over = this.view.sky === "overcast";
+      this.skyMat.uniforms.top.value.set(this.view.skyTop || (night ? 0x05070d : over ? 0xc4c8cf : 0x4d85d9));
+      this.skyMat.uniforms.bottom.value.set(this.view.skyBottom || (night ? 0x141824 : over ? 0x9ea4ad : 0x9ebde0));
+      this.hemi.intensity = night ? 0.2 : over ? 0.62 : 0.5;
+      this.sun.intensity = night ? 0.1 : over ? 0.28 : 0.5;
       this.dummy.visible = !!this.view.dummy;
+      // "lighting": "future" (2026-11-11): per-pixel diffuse on the dummy, ground and plain parts, so a PointLight pools on
+      // the ground and grades across a body face as in Roblox's Future lighting (Lambert in three r128 is per VERTEX: a
+      // 4-vertex ground plane showed no light pool at all). Off by default: older effects render exactly as before.
+      const fut = this.view.lighting === "future";
+      if (fut !== !!this._fut) {
+        this._fut = fut;
+        const swap = (m) => { const n = this.surfMat({ color: m.color.clone(), map: m.map || null }); n.transparent = m.transparent; n.opacity = m.opacity; return n; };
+        const dm = swap(this.rigMesh.Torso.material);
+        for (const m of this.dummy.children) m.material = dm;
+        this.groundMesh.material = this.groundMat = swap(this.groundMat);
+        this.dummyMat = dm;
+      }
       // distance haze for big, far effects (Atmosphere stand-in): [near, far, rgb]
       const f = this.view.fog;
       this.scene.fog = f ? new T.Fog(new T.Color(f[2][0], f[2][1], f[2][2]), f[0], f[1]) : null;
       if (this.view.dummyAt) this.dummy.position.set(...this.view.dummyAt);
+      // stage "grid" (2026-11-11): a Roblox-style baseplate texture, base colour + light grid lines,
+      // {tile: studs, base: "#rrggbb", line: "#rrggbb", width: px of 256}. Opt-in; without it the stock floor is kept.
+      const gd = this.view.grid;
+      const gkey = gd ? JSON.stringify(gd) : "";
+      if (gkey !== (this._gridKey || "")) {
+        this._gridKey = gkey;
+        if (gd) {
+          const c = document.createElement("canvas"); c.width = c.height = 256;
+          const g = c.getContext("2d");
+          g.fillStyle = gd.base || "#2b2d31"; g.fillRect(0, 0, 256, 256);
+          if (gd.checker) { g.fillStyle = gd.checker; g.fillRect(0, 0, 128, 128); g.fillRect(128, 128, 128, 128); }   // OrbStudy 2026-11-13: 2x2 checker tile
+          g.strokeStyle = gd.line || "#8f949c"; g.lineWidth = gd.width || 5; g.strokeRect(0, 0, 256, 256);
+          const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.anisotropy = 8;
+          tx.repeat.set(4096 / (gd.tile || 8), 4096 / (gd.tile || 8));
+          this._gridTex2 = tx;
+        }
+      }
+      this.groundMat.map = gd ? this._gridTex2 : this.gridTex;
+      if (gd) this.groundMat.color.set(0xffffff);
+      this.groundMat.needsUpdate = true;
+      // stage "dummyColor" (2026-11-11): "#hex" for the whole rig, or {Head, Torso, LeftArm, ...}. Opt-in.
+      const dc = this.view.dummyColor;
+      const base = (this.dummyMat || this.rigMesh.Torso.material);
+      if (dc) {
+        this._dummyMats = this._dummyMats || {};
+        for (const m of this.dummy.children) {
+          const col = typeof dc === "string" ? dc : (dc[m.name] || dc.default || null);
+          if (!col) continue;
+          if (!this._dummyMats[m.name]) this._dummyMats[m.name] = base.clone();
+          this._dummyMats[m.name].color.set(col);
+          m.material = this._dummyMats[m.name];
+        }
+      } else if (this._dummyMats) {
+        for (const m of this.dummy.children) m.material = base;
+        this._dummyMats = null;
+      }
+    }
+    applyDim(dim) {
+      // world dimming: lerp sky, lights and ground toward a deep blue-violet night; unlit particles/beams are untouched
+      if (this._dimNow === dim) return;
+      this._dimNow = dim;
+      const night = this.view.sky === "night", over = this.view.sky === "overcast", g = this.view.ground;
+      const lerpHex = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k);
+      // overcast sky and grid floor keep their own base colours here too (2026-11-11), or this reset them every load
+      // stage "skyTop"/"skyBottom" (2026-11-12): custom sky colours, opt-in
+      this.skyMat.uniforms.top.value.copy(lerpHex(this.view.skyTop || (night ? 0x05070d : over ? 0xc4c8cf : 0x4d85d9), 0x070814, dim));
+      this.skyMat.uniforms.bottom.value.copy(lerpHex(this.view.skyBottom || (night ? 0x141824 : over ? 0x9ea4ad : 0x9ebde0), 0x1a1830, dim));
+      this.hemi.intensity = (night ? 0.2 : over ? 0.62 : 0.5) * (1 - 0.72 * dim);
+      this.sun.intensity = (night ? 0.1 : over ? 0.28 : 0.5) * (1 - 0.8 * dim);
+      const gbase = this.view.grid ? 0xffffff : g === "dark" ? 0x2a2c30 : g === "grass" ? 0x4b8f3a : 0xa3a2a5;
+      this.groundMat.color.copy(lerpHex(gbase, 0x15182a, dim * 0.85));
     }
     // -------------------------------------------------- post
     buildPost() {
@@ -307,8 +460,11 @@
       this.camera.updateProjectionMatrix();
       this.applyCamera(world.shakeOffset());
       this.syncRig(world);
+      this.applyDim(world.worldDim ? world.worldDim() : 0);
       let cc ={ Brightness: 0, Contrast: 0, Saturation: 0, TintColor: [1, 1, 1] };
       let bloom = { Intensity: 1, Size: 24, Threshold: 2 };
+      let dof = null, blur = null;
+      this._glassOn = false;
       const seen = new Set();
       for (const it of world.all) {
         seen.add(it);
@@ -323,7 +479,10 @@
           cc.Brightness += it.p.Brightness; cc.Contrast += it.p.Contrast; cc.Saturation += it.p.Saturation;
           cc.TintColor = cc.TintColor.map((v, i) => v * it.p.TintColor[i]);
         } else if (c === "BloomEffect" && it.p.Enabled) bloom = it.p;
+        else if (c === "DepthOfFieldEffect" && it.p.Enabled !== false && !it.hidden) dof = it.p;
+        else if (c === "BlurEffect" && it.p.Enabled !== false && !it.hidden && it.p.Size > 0) blur = it.p;
       }
+      this.syncSALights();
       // drop scene objects whose instance no longer exists (a reset/seek
       // rebuilds the instance tree; stale meshes must not linger)
       for (const [it, o] of this.objs) {
@@ -338,9 +497,12 @@
       u.ccB.value = cc.Brightness; u.ccC.value = cc.Contrast; u.ccS.value = Math.max(-1, cc.Saturation);   // two greyscale grades must not invert chroma
       u.ccT.value.set(cc.TintColor[0], cc.TintColor[1], cc.TintColor[2]);
       u.grey.value = this.view.greyscale ? 1 : 0;
+      if (this._glassOn) this.glassPrepass();
       this.gl.setRenderTarget(this.rtScene);
       this.gl.render(this.scene, this.camera);
-      const src = this.rtScene.texture;
+      let src = this.rtScene.texture;
+      if (dof && this.view.dof !== false) src = this.applyDOF(src, dof);
+      if (blur) src = this.applyBlur(src, blur.Size);
       if (this.view.bloom && bloom.Intensity > 0 && !(world.bloomSuppressed && world.bloomSuppressed())) {
         this.matBright.uniforms.src.value = src;
         this.matBright.uniforms.thr.value = bloom.Threshold;
@@ -359,6 +521,144 @@
       u.src.value = src;
       this.fs(this.matComp, null);
       this.drawOverlays(world);
+    }
+    // Glass sees only OPAQUE things: draw the scene once without glass and without anything see-through, hand that image
+    // to every glass mesh (it samples it with its refraction offset); the normal pass then draws glass opaque and depth-writing,
+    // so particles, beams and see-through parts BEHIND it fail the depth test and vanish, as measured in Studio.
+    glassPrepass() {
+      const opt = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter };
+      if (!this.rtOpaque) this.rtOpaque = new T.WebGLRenderTarget(4, 4, opt);
+      const W = this.rtScene.width, H = this.rtScene.height;
+      if (this.rtOpaque.width !== W || this.rtOpaque.height !== H) this.rtOpaque.setSize(W, H);
+      const hide = [];
+      this.scene.traverse((ob) => {
+        if (!ob.visible || !ob.material) return;
+        const mt = ob.material;
+        if (mt.transparent || (mt.uniforms && mt.uniforms.bg) || mt.blending === T.AdditiveBlending) { ob.visible = false; hide.push(ob); }
+      });
+      this.gl.setRenderTarget(this.rtOpaque);
+      this.gl.render(this.scene, this.camera);
+      for (const ob of hide) ob.visible = true;
+      for (const o of this.objs.values()) if (o.glass && o.mesh.material.uniforms) {
+        o.mesh.material.uniforms.bg.value = this.rtOpaque.texture;
+        o.mesh.material.uniforms.pv.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+      }
+    }
+    // BlurEffect (2026-12-01, roblox-shader-fx): a full-screen gaussian; Roblox's Size is in pixels (0-56).
+    // CALIBRATE: the radius per Size is inferred from the docs, not measured in Studio.
+    applyBlur(src, size) {
+      const opt = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter };
+      const W = this.rtScene.width >> 1, H = this.rtScene.height >> 1;
+      if (!this.rtBlur) this.rtBlur = [new T.WebGLRenderTarget(4, 4, opt), new T.WebGLRenderTarget(4, 4, opt)];
+      for (const r of this.rtBlur) if (r.width !== W || r.height !== H) r.setSize(W, H);
+      const sc = (size / 1080) * (this.rtScene.height / 2) / 3.2;
+      let prev = src;
+      for (let i = 0; i < 2; i++) {
+        this.matBlur.uniforms.src.value = prev; this.matBlur.uniforms.dir.value.set(sc / W, 0); this.fs(this.matBlur, this.rtBlur[0]);
+        this.matBlur.uniforms.src.value = this.rtBlur[0].texture; this.matBlur.uniforms.dir.value.set(0, sc / H); this.fs(this.matBlur, this.rtBlur[1]);
+        prev = this.rtBlur[1].texture;
+      }
+      return prev;
+    }
+    // Future-style lights on SurfaceAppearance meshes (only with "lighting": "future"; up to 8, brightest first)
+    syncSALights() {
+      const fut = this.view.lighting === "future";
+      const Ls = [];
+      if (fut) for (const o of this.objs.values()) if (o.light && o.light.intensity > 0) Ls.push(o.light);
+      Ls.sort((a, b) => b.intensity - a.intensity);
+      const n = Math.min(8, Ls.length);
+      for (const o of this.objs.values()) {
+        if (!o.sa || !o.mesh || !o.mesh.material.uniforms || !o.mesh.material.uniforms.nL) continue;
+        const u = o.mesh.material.uniforms;
+        u.nL.value = n;
+        for (let i = 0; i < n; i++) {
+          const L = Ls[i];
+          u.lPos.value[i].copy(L.position);
+          u.lCol.value[i].set(L.color.r * L.intensity, L.color.g * L.intensity, L.color.b * L.intensity);
+          u.lRange.value[i] = Math.max(0.01, L.distance || 60);
+          if (L.isSpotLight) {
+            u.lDir.value[i].copy(L.target.position).sub(L.position).normalize();
+            u.lCos.value[i] = Math.cos(L.angle);
+          } else u.lCos.value[i] = -2;
+        }
+      }
+    }
+    // DepthOfFieldEffect (added 2026-11-11). Opaque surfaces write a view-distance buffer; transparent things
+    // (particles, beams, trails, see-through meshes) do not, so they take the blur of whatever is behind them.
+    // CALIBRATE: that is the expected Roblox behaviour for particles (they write no depth), not yet measured in Studio;
+    // the blur ramp past InFocusRadius is inferred too. Near/far blur = two downsampled gaussian levels mixed by the
+    // circle of confusion.
+    applyDOF(src, dof) {
+      const W = this.rtScene.width, H = this.rtScene.height;
+      const opt = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter };
+      if (!this.rtDepth) {
+        this.rtDepth = new T.WebGLRenderTarget(4, 4, opt);
+        this.rtDof = new T.WebGLRenderTarget(4, 4, opt);
+        this.rtD = [0, 1, 2, 3].map(() => new T.WebGLRenderTarget(4, 4, opt));
+        this.matDepth = new T.ShaderMaterial({
+          vertexShader: "varying float vD; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix*mv; }",
+          fragmentShader: "varying float vD; void main(){ gl_FragColor = vec4(vD, 0.0, 0.0, 1.0); }",
+          side: T.DoubleSide,
+        });
+        this.matDof = fsMat(`uniform sampler2D src; uniform sampler2D b0; uniform sampler2D b1; uniform sampler2D dep;
+          uniform float focus; uniform float radius; uniform float farI; uniform float nearI; varying vec2 vUv;
+          void main(){
+            float d = texture2D(dep, vUv).r;
+            float f0 = focus + radius;
+            float farC = farI * smoothstep(f0, f0 + max(10.0, focus * 1.5), d);
+            float n1 = max(0.0, focus - radius);
+            float nearC = nearI * (1.0 - smoothstep(n1 * 0.35, n1, d));
+            float coc = clamp(max(farC, nearC), 0.0, 1.0);
+            vec3 c = texture2D(src, vUv).rgb;
+            c = mix(c, texture2D(b0, vUv).rgb, smoothstep(0.0, 0.5, coc));
+            c = mix(c, texture2D(b1, vUv).rgb, smoothstep(0.5, 1.0, coc));
+            gl_FragColor = vec4(c, 1.0); }`,
+        { src: { value: null }, b0: { value: null }, b1: { value: null }, dep: { value: null }, focus: { value: 20 }, radius: { value: 10 }, farI: { value: 0 }, nearI: { value: 0 } });
+      }
+      if (this.rtDepth.width !== W || this.rtDepth.height !== H) {
+        this.rtDepth.setSize(W, H); this.rtDof.setSize(W, H);
+        this.rtD[0].setSize(W >> 1, H >> 1); this.rtD[1].setSize(W >> 1, H >> 1); this.rtD[2].setSize(W >> 2, H >> 2); this.rtD[3].setSize(W >> 2, H >> 2);
+      }
+      // depth pass: opaque only (the sky stays: it is the far distance)
+      // CALIBRATE: hard alpha (part Transparency 0) treated as an alpha-tested surface that writes depth
+      const hidden = [], swapped = [];
+      const hard = new Set();
+      for (const o of this.objs.values()) if (o.sa && o.mesh && o.mesh.visible && o.mesh.material.uniforms && o.mesh.material.uniforms.opacity.value >= 0.999) hard.add(o.mesh);
+      this.scene.traverse((m) => {
+        if (!m.isMesh || !m.visible || !m.material) return;
+        if (hard.has(m)) {
+          if (!m.userData.depthMat) m.userData.depthMat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: null } },
+            vertexShader: "varying float vD; varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix*vec4(position,1.0); vD = -mv.z; gl_Position = projectionMatrix*mv; }",
+            fragmentShader: "uniform sampler2D map; varying float vD; varying vec2 vUv; void main(){ if (texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(vD, 0.0, 0.0, 1.0); }" });
+          m.userData.depthMat.uniforms.map.value = m.material.uniforms.map.value;
+          swapped.push([m, m.material]); m.material = m.userData.depthMat; return;
+        }
+        if (m !== this.skyMesh && (m.material.transparent || m.material.depthWrite === false)) { m.visible = false; hidden.push(m); return; }
+        swapped.push([m, m.material]); m.material = this.matDepth;
+      });
+      const fog = this.scene.fog; this.scene.fog = null;
+      this.gl.setRenderTarget(this.rtDepth);
+      this.gl.render(this.scene, this.camera);
+      this.scene.fog = fog;
+      for (const [m, mat] of swapped) m.material = mat;
+      for (const m of hidden) m.visible = true;
+      // two blur levels (half and quarter resolution, wide spread at 1080p like a strong Roblox DOF)
+      const blur = (from, a, b, spread) => {
+        this.matBlur.uniforms.src.value = from; this.matBlur.uniforms.dir.value.set(spread / a.width, 0); this.fs(this.matBlur, a);
+        this.matBlur.uniforms.src.value = a.texture; this.matBlur.uniforms.dir.value.set(0, spread / a.height); this.fs(this.matBlur, b);
+      };
+      const k = Math.max(1, H / 1080);
+      blur(src, this.rtD[0], this.rtD[1], 1.6 * k);
+      blur(this.rtD[1].texture, this.rtD[2], this.rtD[3], 2.6 * k);
+      blur(this.rtD[3].texture, this.rtD[2], this.rtD[3], 2.6 * k);
+      const u = this.matDof.uniforms;
+      u.src.value = src; u.b0.value = this.rtD[1].texture; u.b1.value = this.rtD[3].texture; u.dep.value = this.rtDepth.texture;
+      u.focus.value = dof.FocusDistance == null ? 50 : dof.FocusDistance;
+      u.radius.value = dof.InFocusRadius == null ? 30 : dof.InFocusRadius;
+      u.farI.value = dof.FarIntensity == null ? 0.75 : dof.FarIntensity;
+      u.nearI.value = dof.NearIntensity == null ? 0.75 : dof.NearIntensity;
+      this.fs(this.matDof, this.rtDof);
+      return this.rtDof.texture;
     }
     // screen overlays (Studio: ScreenGui): focus lines re-rolled at 30 Hz, letterbox bars
     drawOverlays(world) {
@@ -388,6 +688,7 @@
         m.material.color.setRGB(...o.color); m.material.opacity = (1 - o.transparency) * o.fade;
         const D = Math.sqrt(4 * asp * asp + 4) * o.scale * (1 + (rnd(o.seed, o.frame + 7) - 0.5) * 0.08);
         m.scale.set(D, D, 1); m.rotation.z = o.spin ? rnd(o.seed, o.frame) * Math.PI * 2 : -(o.rot || 0) * Math.PI / 180;
+        if (o.fit === "screen") { m.scale.set(2 * asp, 2, 1); m.rotation.z = 0; }   // an ImageLabel sized {1,0},{1,0}: the image maps to the screen exactly (impact-frame stills)
       }
       this.gl.autoClear = false;
       this.gl.render(this.ovScene, this.ovCam);
@@ -452,6 +753,16 @@
         for (const m of grp.children) if (g.cfs[m.name]) setMatrix(m, g.cfs[m.name], sc(g.cfs, m.name));
       });
     }
+    surfMat(params) {
+      return this.view.lighting === "future" ? new T.MeshPhongMaterial(Object.assign({ specular: 0x000000, shininess: 1 }, params)) : new T.MeshLambertMaterial(params);
+    }
+    // "brightness": "studio" in the stage block switches sprites, beams and trails to the Studio-measured tone response
+    setTone(mat, p) {
+      const st = this.view.brightness === "studio";
+      mat.uniforms.tone.value = st ? 1 : 0;
+      mat.uniforms.lf.value = this.lightFactor(p);
+      mat.uniforms.le.value = st ? Math.max(-10, Math.min(1, p.LightEmission)) : Math.max(0, Math.min(1, p.LightEmission));
+    }
     lightFactor(p) {
       const li = Math.max(0, Math.min(1, p.LightInfluence || 0));
       return (1 - li) * (p.Brightness == null ? 1 : p.Brightness) + li * 0.85;
@@ -463,7 +774,7 @@
       const neon = p.Material === "Neon";
       const ff = p.Material === "ForceField";
       const sa = it.children.find((c) => c.ClassName === "SurfaceAppearance");
-      const key = [it.ClassName, p.Shape, p.MeshId, p.Material, p.TextureID, p.DoubleSided, sa ? sa.p.ColorMap + sa.p.EmissiveMask : ""].join("|");
+      const key = [it.ClassName, p.Shape, p.MeshId, p.Material, p.TextureID, p.DoubleSided, sa ? sa.p.ColorMap + sa.p.EmissiveMask : "", this.view.lighting || ""].join("|");
       if (o.key !== key || (it.ClassName === "MeshPart" && o.mesh.geometry.attributes.position === undefined)) {
         let geo;
         if (it.ClassName === "MeshPart") geo = p.MeshId ? this.getMesh(p.MeshId) : null;
@@ -481,17 +792,28 @@
               vertexShader: SA_VERT, fragmentShader: SA_FRAG, side, transparent: true,
               uniforms: { map: { value: cm }, hasMap: { value: cm ? 1 : 0 }, emask: { value: em }, hasMask: { value: em ? 1 : 0 },
                 tint: { value: new T.Color(1, 1, 1) }, partColor: { value: new T.Color(1, 1, 1) }, eTint: { value: new T.Color(1, 1, 1) },
-                eStr: { value: 1 }, opacity: { value: 1 }, alphaMode: { value: 0 }, ambient: { value: 1 } },
+                eStr: { value: 1 }, opacity: { value: 1 }, alphaMode: { value: 0 }, ambient: { value: 1 },
+                nL: { value: 0 }, lPos: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new T.Vector3()) }, lCol: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new T.Vector3()) },
+                lRange: { value: new Array(8).fill(1) }, lDir: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new T.Vector3(0, 0, -1)) }, lCos: { value: new Array(8).fill(-2) } },
             });
             o.sa = true;
           } else if (neon) o.mesh.material = new T.MeshBasicMaterial({ map, side });
+          else if (ff && map && it.ClassName === "MeshPart") {
+            o.mesh.material = new T.ShaderMaterial({ vertexShader: SA_VERT, fragmentShader: FF_FRAG, side: T.DoubleSide, transparent: true, depthWrite: false,
+              blending: T.AdditiveBlending, uniforms: { map: { value: map }, col: { value: new T.Color(1, 1, 1) }, opacity: { value: 1 }, camPos: { value: new T.Vector3() }, rim: { value: new T.Vector3(0.5, 1.4, 2.2) } } });
+            o.fft = true;
+          }
           else if (ff) o.mesh.material = new T.MeshBasicMaterial({ map, side, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
-          else o.mesh.material = new T.MeshLambertMaterial({ map, side });
+          else o.mesh.material = this.surfMat({ map, side });
+          o.glass = p.Material === "Glass" && !sa;
+          if (o.glass) o.mesh.material = new T.ShaderMaterial({ vertexShader: SA_VERT, fragmentShader: GLASS_FRAG, side: T.FrontSide,
+            uniforms: { bg: { value: null }, pv: { value: new T.Matrix4() }, k: { value: 0 }, rad: { value: 1 }, tint: { value: 0 }, col: { value: new T.Color(1, 1, 1) }, hidden: { value: 0 }, ctr: { value: [0, 0, 0] } } });
           o.key = key;
         }
       }
       const m = o.mesh;
       const tr = it.hidden ? 1 : p.Transparency;
+      if (o.glass) { this.syncGlass(it, o, tr); return; }
       m.visible = tr < 0.999 && !!m.geometry.attributes.position;
       if (!m.visible) return;
       const col = p.Color;
@@ -501,13 +823,27 @@
         u.partColor.value.setRGB(...col);
         u.eTint.value.setRGB(...sa.p.EmissiveTint);
         u.eStr.value = sa.p.EmissiveStrength;
-        if (u.ambient) u.ambient.value = this.view.sky === "night" ? 0.42 : 1.0;
+        if (u.ambient) u.ambient.value = (this.view.sky === "night" ? 0.42 : 1.0) * (1 - 0.6 * (this._dimNow || 0));
         u.alphaMode.value = sa.p.AlphaMode === "Transparency" ? 1 : 0;
         // AlphaMode Transparency: Transparency 0 = hard (opaque pixels opaque);
         // >= 0.02 switches to soft blending (docs). Both modelled as opacity.
         u.opacity.value = 1 - tr;
-        m.material.depthWrite = false;
-        m.renderOrder = 8000;
+        // an opaque SurfaceAppearance (AlphaMode Overlay, Transparency 0) is a solid surface in Roblox: it writes depth,
+        // so particles and glows behind it are hidden (fixed 2026-11-08: they used to draw over it)
+        const solid = sa.p.AlphaMode !== "Transparency" && tr <= 0;
+        m.material.depthWrite = solid;
+        m.material.transparent = !solid;
+        m.renderOrder = solid ? 0 : (p.SimRenderOrder != null ? p.SimRenderOrder : 8000);   // sim-only opt-in: a see-through shell drawn before what is inside it
+        setMatrix(m, p.CFrame, p.Size);
+        return;
+      }
+      if (o.fft && m.material.uniforms && m.material.uniforms.camPos) {
+        const u = m.material.uniforms;
+        u.col.value.setRGB(...col);
+        u.opacity.value = 1 - tr;
+        u.camPos.value.copy(this.camera.position);
+        const rim = p.FFRim || it.FFRim; if (rim) u.rim.value.set(rim[0], rim[1], rim[2]); else u.rim.value.set(0.5, 1.4, 2.2);
+        m.renderOrder = 8500;
         setMatrix(m, p.CFrame, p.Size);
         return;
       }
@@ -519,6 +855,23 @@
       m.material.depthWrite = tr <= 0 && !ff;
       setMatrix(m, p.CFrame, p.Size);
     }
+    syncGlass(it, o, tr) {
+      const m = o.mesh, p = it.p, u = m.material.uniforms;
+      const hl = it.children.some((c) => c.ClassName === "Highlight");
+      const mobile = this.view.device === "mobile";
+      let vis, k = 0, tint = 0, hidden = 0;
+      if (tr > 1.001) { vis = hl && !mobile; hidden = 1; k = Math.min(6, Math.pow(tr - 1, 1.1)); }   // minify gain: T 1.45 faint, 2.5 lines curl in, 3+ dark disc (Studio 2026-12-01)
+      else { vis = tr < 0.999; k = mobile ? 0 : 0.32 * Math.sin(Math.PI * Math.min(1, Math.max(0, tr))); tint = Math.max(0, Math.min(0.75, 1 - tr * 1.35)); }
+      m.visible = vis && !!m.geometry.attributes.position;
+      if (!m.visible) return;
+      u.k.value = k; u.tint.value = tint; u.hidden.value = hidden;
+      u.rad.value = Math.min(p.Size[0], p.Size[1], p.Size[2]) / 2;
+      u.col.value.setRGB(p.Color[0], p.Color[1], p.Color[2]);
+      m.renderOrder = 0;
+      setMatrix(m, p.CFrame, p.Size);
+      { const e = m.matrix.elements; u.ctr.value = [e[12], e[13], e[14]]; }   // the lens centre (world) for the hidden-glass minify
+      this._glassOn = true;
+    }
     // -------------------------------------------------- particles
     syncEmitter(em) {
       const p = em.p;
@@ -527,7 +880,7 @@
       const mat = o.mesh.material;
       mat.uniforms.map.value = map;
       mat.uniforms.hasMap.value = map ? 1 : 0;
-      mat.uniforms.le.value = Math.max(0, Math.min(1, p.LightEmission));
+      this.setTone(mat, p);
       const parts = em.hidden ? [] : em.parts;
       const n = parts.length;
       ensure(o, n);
@@ -559,7 +912,10 @@
         const vdir = V.len(q.vel) > 1e-5 ? V.norm(q.vel) : q.dir;
         switch (p.Orientation) {
           case "FacingCameraWorldUp": ay = [0, 1, 0]; ax = V.norm(V.cross(ay, V.sub(cp, pos))); break;
-          case "VelocityParallel": ay = vdir; ax = V.norm(V.cross(ay, V.sub(cp, pos))); break;
+          // Roblox (seen in Studio 2026-12-06, pack 01 Fire: tip-up flames moving up drew with their tips to screen
+          // right): the image's LEFT edge leads along the velocity and the image's top is to the right of the
+          // velocity as the camera sees it. So a drawing that must point along its travel is drawn tip-LEFT.
+          case "VelocityParallel": ax = V.mul(vdir, -1); ay = V.norm(V.cross(vdir, V.sub(cp, pos))); break;
           case "VelocityPerpendicular": {
             const ref = Math.abs(vdir[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0];
             ax = V.norm(V.cross(ref, vdir)); ay = V.cross(vdir, ax); break;
@@ -595,7 +951,7 @@
       const map = p.Texture ? this.getTex(p.Texture) : null;
       const mat = o.mesh.material;
       mat.uniforms.map.value = map; mat.uniforms.hasMap.value = map ? 1 : 0;
-      mat.uniforms.le.value = Math.max(0, Math.min(1, p.LightEmission));
+      this.setTone(mat, p);
       if (!p.Enabled || b.hidden || !p.Attachment0 || !p.Attachment1) { commit(o, 0); return; }
       const w = this.world;
       const c0 = w.worldCF(p.Attachment0), c1 = w.worldCF(p.Attachment1);
@@ -622,7 +978,7 @@
         if (p.FaceCamera) wd = V.norm(V.cross(tan, V.sub(cp, pts[i])));
         else {
           // width lies along the attachments' Y axes (measured in Studio,
-          // 2026-10), made perpendicular to the curve
+          // memory roblox-beam-width-axis), made perpendicular to the curve
           const y = V.lerp(CF.up(c0), CF.up(c1), t);
           wd = V.norm(V.sub(y, V.mul(tan, V.dot(y, tan))));
         }
@@ -651,7 +1007,7 @@
       const map = p.Texture ? this.getTex(p.Texture) : null;
       const mat = o.mesh.material;
       mat.uniforms.map.value = map; mat.uniforms.hasMap.value = map ? 1 : 0;
-      mat.uniforms.le.value = Math.max(0, Math.min(1, p.LightEmission));
+      this.setTone(mat, p);
       const pts = tr.pts.slice();
       if (tr.head && p.Enabled) pts.push(tr.head);
       if (pts.length < 2 || tr.hidden) { commit(o, 0); return; }
@@ -695,9 +1051,10 @@
       L.color.setRGB(p.Color[0], p.Color[1], p.Color[2]);
       L.intensity = p.Enabled && !it.hidden ? p.Brightness * 1.2 : 0;
       L.distance = p.Range;
-      L.decay = 1;
+      L.decay = this.view.lighting === "future" ? 2 : 1;   // future: quadratic falloff to Range (linear left a visible disc edge)
       if (it.ClassName === "SpotLight") {
         L.angle = Math.min(Math.PI / 2, (p.Angle * Math.PI) / 360);
+        L.penumbra = this.view.lighting === "future" ? 0.55 : 0;   // future: soft cone edge (a hard edge drew a planet-like disc)
         const f = { Front: [0, 0, -1], Back: [0, 0, 1], Top: [0, 1, 0], Bottom: [0, -1, 0], Right: [1, 0, 0], Left: [-1, 0, 0] }[p.Face] || [0, 0, -1];
         const d = CF.vec(cf, f);
         L.target.position.set(cf.p[0] + d[0], cf.p[1] + d[1], cf.p[2] + d[2]);
@@ -713,7 +1070,9 @@
       o.foe = foe;
       if (!o.built) {
         let src = wantDummy ? this.dummy.children : [];
-        if (foe) { src = []; for (const [it2, o2] of this.objs) if (it2 !== it && it2.Name && it2.Name.startsWith(foe) && o2.mesh && (it2.ClassName === "Part" || it2.ClassName === "MeshPart")) src.push(o2.mesh); }
+        const actorGrp = foe && this.actorPool && this.actorPool[foe];   // an actor (def.actors) by name: ink outline on a clone
+        if (actorGrp) { src = actorGrp.children.slice(); o.actor = true; }
+        else if (foe) { src = []; for (const [it2, o2] of this.objs) if (it2 !== it && it2.Name && it2.Name.startsWith(foe) && o2.mesh && (it2.ClassName === "Part" || it2.ClassName === "MeshPart")) src.push(o2.mesh); }
         if (foe && !src.length) return;   // the target's parts are synced later this frame
         o.built = true;
         for (const m of src) {
@@ -735,7 +1094,7 @@
         const top = p.DepthMode === "AlwaysOnTop";
         m.material.depthTest = !top;
         m.renderOrder = 20000;
-        m.visible = on && (o.foe ? s.visible : this.dummy.visible);
+        m.visible = on && (o.foe ? s.visible && (!o.actor || (s.parent && s.parent.visible)) : this.dummy.visible && s.visible);
         if (m.userData.outline) { m.material.color.setRGB(...p.OutlineColor); m.material.opacity = 1 - p.OutlineTransparency; }
         else { m.material.color.setRGB(...p.FillColor); m.material.opacity = 1 - p.FillTransparency; }
       }
@@ -773,7 +1132,7 @@
   function makeDyn() {
     const geo = new T.BufferGeometry();
     const mat = new T.ShaderMaterial({
-      uniforms: { map: { value: null }, le: { value: 0 }, hasMap: { value: 0 } },
+      uniforms: { map: { value: null }, le: { value: 0 }, hasMap: { value: 0 }, tone: { value: 0 }, lf: { value: 1 } },
       vertexShader: PVERT, fragmentShader: PFRAG, transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide,
       blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendEquation: T.AddEquation,
       blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
@@ -863,3 +1222,4 @@
   SIM.Renderer = Renderer;
   SIM.parseOBJ = parseOBJ;
 })(window);
+

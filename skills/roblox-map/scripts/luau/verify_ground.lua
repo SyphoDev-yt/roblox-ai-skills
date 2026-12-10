@@ -16,7 +16,7 @@
 -- lift away entirely. A part-only check would have passed. This one reads the
 -- terrain voxels too.
 --
--- RULE: volume.lift must exceed one terrain voxel (4 studs). Default is 6.
+-- RULE: volume.lift must exceed one terrain voxel (4 studs). The default depends on the route (see SKILL.md, volume.lift): set "lift": 8 in the spec.
 --
 -- Run after every build. Set MAP, and give REGION a box around any water.
 

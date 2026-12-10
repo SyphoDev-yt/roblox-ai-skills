@@ -1,5 +1,13 @@
 """Stage 4b, alternative: PAINT the colour map instead of projecting a photo onto it.
 
+ADDED 2026-11-10 (a shooter build, section 3). Hard-surface guns need ONE COLOUR PER PART
+(teal panels, a wooden pump), which bounding-box stamps cannot express. Two additions:
+  - stamp {"type": "material", "name": "Teal_1FC8B8", "color": "#1FC8B8"}: weight 1 on every
+    texel whose triangle carries that material slot (prefix match). Still painting: each texel
+    is coloured from the 3D triangle it belongs to, no camera anywhere.
+  - --export-low PATH: re-export the mesh with ONE plain material (no embedded image) so the
+    Roblox upload yields ONE MeshPart; TextureID comes from the Image upload.
+
     blender --background --python paint_texture.py -- \\
         --mesh low.glb --spec pig.paint.json --outdir out
     blender --background --python paint_texture.py -- \\
@@ -59,6 +67,7 @@ def args():
     p.add_argument("--describe", action="store_true")
     p.add_argument("--texture-size", type=int, default=1024)
     p.add_argument("--dilate", type=int, default=12)
+    p.add_argument("--export-low", default=None)
     return p.parse_args(a)
 
 
@@ -173,6 +182,10 @@ def load_mesh(path):
     tl = np.empty((nt, 3), np.int32)
     me.loop_triangles.foreach_get("vertices", tv.ravel())
     me.loop_triangles.foreach_get("loops", tl.ravel())
+    global TRI_MAT, MAT_NAMES
+    TRI_MAT = np.empty(nt, np.int32)
+    me.loop_triangles.foreach_get("material_index", TRI_MAT)
+    MAT_NAMES = [m.name if m else "" for m in me.materials]
     return co, uv, ln, tv, tl
 
 
@@ -231,6 +244,8 @@ def rasterise(co, uv, ln, tv, tl, size):
     pos = np.zeros((size, size, 3), np.float64)
     nrm = np.zeros((size, size, 3), np.float64)
     hit = np.zeros((size, size), bool)
+    global TRI_IDX
+    TRI_IDX = np.full((size, size), -1, np.int32)
 
     p = co[tv]                      # (nt,3,3) triangle corner positions
     n = ln[tl]                      # (nt,3,3) corner normals
@@ -261,6 +276,7 @@ def rasterise(co, uv, ln, tv, tl, size):
         pos[sl][m] = ww @ p[i]
         nrm[sl][m] = ww @ n[i]
         hit[sl][m] = True
+        TRI_IDX[sl][m] = i
     return pos, nrm, hit
 
 
@@ -306,6 +322,12 @@ def _weight(st, npos, nrm):
             w = np.minimum(w, _ramp(float(st["max"]) - v, soft))
         if "min" in st:
             w = np.minimum(w, _ramp(v - float(st["min"]), soft))
+    elif kind == "material":
+        slots = [i for i, n in enumerate(MAT_NAMES) if n.startswith(st["name"])]
+        if not slots:
+            raise SystemExit("material stamp: no slot named {} in {}".format(st["name"], MAT_NAMES))
+        mi = np.where(TRI_IDX >= 0, TRI_MAT[np.maximum(TRI_IDX, 0)], -1)
+        w = np.isin(mi, slots).astype(np.float64)
     elif kind == "blob":
         at = np.array(st["at"], float)
         r = np.array(st["r"], float)
@@ -410,6 +432,16 @@ def main():
               "The UV layout or the rasteriser is wrong.".format(coverage))
         return 1
     print("[paint] wrote {}. NOW LOOK AT IT.".format(out))
+    if a.export_low:
+        obj = [o for o in bpy.data.objects if o.type == "MESH"][0]
+        mat = bpy.data.materials.new("Painted")
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+        for f in obj.data.polygons:
+            f.material_index = 0
+        bpy.ops.export_scene.gltf(filepath=str(Path(a.export_low).resolve()), export_format="GLB",
+                                  export_yup=True, export_apply=True)
+        print("[paint] exported single-material", a.export_low)
     return 0
 
 

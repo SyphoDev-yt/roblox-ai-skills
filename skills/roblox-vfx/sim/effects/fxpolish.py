@@ -4,12 +4,12 @@ Each pass is a Studio-measured fix and records what it touched under d["v5"].
 
 From the audit of the v3/v4 takes (2026-10-29):
   domes()   every explosion / energy dome was a lumpy_sphere with the mesh_fire_shell SurfaceAppearance, and in Studio
-            it read as a dull grey glass blob (Spirit Bomb, Giant Rasengan, Rasenshuriken, Black Getsuga...). It
+            it read as a dull grey glass blob (giant energy orbs, spinning discs, dark crescent waves...). It
             becomes a ForceField-material ball (Roblox's animated energy shell, tinted) around a Neon core ball that
             follows its tweens at 0.6x the size and fades sooner: bright in the middle, energy at the edge.
   craters() the crater rims were rings of near-black slabs (stone_cel x a brown tint): retinted to the arena stone.
-  auras()   aura() put its flame tongues under an Attachment, which ignores the emitter's Box shape: Kaio-ken and
-            Ichigo's auras were born inside the body. Flames and Sparks move onto the Part (paths rewritten).
+  auras()   aura() put its flame tongues under an Attachment, which ignores the emitter's Box shape: two power-up
+            auras were born inside the body. Flames and Sparks move onto the Part (paths rewritten).
 """
 import copy
 
@@ -47,8 +47,8 @@ def domes(d):
         sat = lambda v: max(v) - min(v)
         core_col = col if sat(col) >= sat(hot) else hot
         inst["Material"] = "ForceField"
-        # and so does the shell: in Studio a pale ForceField draws as clear glass with a white rim (Spirit Bomb,
-        # v5 probe) while a saturated one shows its colour (Black Getsuga's crimson)
+        # and so does the shell: in Studio a pale ForceField draws as clear glass with a white rim (a pale giant
+        # orb, v5 probe) while a saturated one shows its colour (a dark crimson crescent)
         inst["Color"] = [min(1, c * 1.15) for c in core_col]
         inst["children"] = [c for c in inst.get("children", []) if c.get("class") != "SurfaceAppearance"]
         inst.get("props", {}).pop("DoubleSided", None)
@@ -134,7 +134,7 @@ def auras(d):
 
 
 def ghosts(d):
-    """Coloured afterimages were Neon silhouettes at 0.35 transparency: solid yellow/green blocks (Saitama, Deku).
+    """Coloured afterimages were Neon silhouettes at 0.35 transparency: solid yellow/green blocks.
     They stay coloured but go to at least 0.6 transparent, so they read as a blur, not a body."""
     n = 0
     for e in d["timeline"]:

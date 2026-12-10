@@ -279,3 +279,97 @@ def page(name, children=None, theme="theme.json", resolution=(1280, 720),
     opened by a HUD button."""
     return {"name": name, "theme": theme, "resolution": list(resolution),
             "kind": kind, "children": children}
+
+
+# --------------------------------------------------------------------- settings
+#
+# THE SETTINGS PAGE (2026-12-02). Every control carries a "setting" KEY that
+# SettingsController.client.lua reads; the controller writes the value to a
+# Player ATTRIBUTE of the same name, which is the contract other code reads
+# (roblox-code's Juice reads SettingShake and SettingReducedFlash). No page
+# name, no button name and no layout fact is part of that contract.
+#
+# A row is 128 tall because a centred 88px button draws stroke (5) on top and
+# stroke + depth (5 + 7) below, and drawn_inset wants 6px clear of the row's
+# edge: (128 - 88) / 2 - 12 = 8. A settings page with 100-tall rows failed.
+# Rows sit 26 apart: a row draws stroke 5 above and stroke 5 + depth 7 below,
+# so 26 leaves the 8px sibling_gap between what is DRAWN.
+
+SETTINGS_ROW_H = 128
+SETTINGS_ROW_W = 560
+
+
+def _setting_row(key, text, control, w=SETTINGS_ROW_W):
+    return {"type": "panel", "name": f"{key}Row", "colour": "panelAlt",
+            "size": [0, w, 0, SETTINGS_ROW_H],
+            "children": [
+                label(text, [0, 190, 0, TOUCH_H], INK, align="left", scale=0.36,
+                      wrap=True, name=f"{key}Caption",
+                      pos=[0, 20, 0.5, 0], anchor=[0, 0.5]),
+                control]}
+
+
+def _readout(key, samples, w, h=56):
+    """The value a setting shows. Ships the sentinel (it is written by the
+    controller from the live value) and declares the longest strings it will
+    ever hold, so text_fit measures those."""
+    return label("<unbound>", [0, w, 0, h], name=f"{key}Readout", samples=samples,
+                 readout=key, scale=0.62)
+
+
+def setting_toggle(key, text, w=SETTINGS_ROW_W):
+    """A boolean setting: one 150x88 button that flips it and shows ON / OFF."""
+    btn = button(f"{key}Toggle", "green", [0, 150, 0, TOUCH_H],
+                 [{**_readout(key, ["ON", "OFF"], 150, TOUCH_H), "textScale": 0.42, "size": [1, 0, 1, 0]}],
+                 pos=[1, -20, 0.5, 0], anchor=[1, 0.5], setting=key)
+    return _setting_row(key, text, btn, w)
+
+
+def setting_stepper(key, text, step, samples=("100%", "0%"), w=SETTINGS_ROW_W):
+    """A 0..1 (or any range) setting: [-] value [+]. Steppers rather than a
+    drag slider because a stepper works the same with a thumb, a mouse and a
+    gamepad D-pad, and a drag slider does not work with a gamepad at all."""
+    group = {"type": "frame", "name": f"{key}Stepper", "transparent": True,
+             "size": [0, 304, 0, TOUCH_H], "pos": [1, -20, 0.5, 0], "anchor": [1, 0.5],
+             "children": [
+                 button(f"{key}Down", "blue", [0, TOUCH_H, 0, TOUCH_H],
+                        [icon("minus", [1, 0, 1, 0])], padding=18,
+                        setting=key, step=-abs(step)),
+                 {**_readout(key, list(samples), 100), "textColour": INK, "textStroke": 0,
+                  "pos": [0, 102, 0.5, 0], "anchor": [0, 0.5]},
+                 button(f"{key}Up", "blue", [0, TOUCH_H, 0, TOUCH_H],
+                        [icon("plus", [1, 0, 1, 0])], padding=18,
+                        pos=[0, 215, 0, 0], setting=key, step=abs(step))]}
+    return _setting_row(key, text, group, w)
+
+
+def settings_page(name="SettingsPage", title="SETTINGS", accent="blue",
+                  theme="theme.json", left=None, right=None):
+    """The default accessibility + audio page. Two columns of three rows.
+
+    left / right override the rows; each is a list of setting_toggle /
+    setting_stepper results. The defaults are the keys SettingsController knows:
+    SettingShake, SettingReducedFlash, SettingTextScale, SettingMusic,
+    SettingSFX, SettingUI.
+    """
+    left = left or [setting_stepper("SettingShake", "Camera shake", 0.25),
+                    setting_toggle("SettingReducedFlash", "Reduce flashing"),
+                    setting_stepper("SettingTextScale", "Text size", 0.15,
+                                    samples=("130%", "100%"))]
+    right = right or [setting_stepper("SettingMusic", "Music", 0.1),
+                      setting_stepper("SettingSFX", "Sound effects", 0.1),
+                      setting_stepper("SettingUI", "Menu sounds", 0.1)]
+    cols = [frame(f"Column{i}", [0, SETTINGS_ROW_W, 1, 0], layout=row_layout(26, "y"),
+                  children=rows) for i, rows in enumerate((left, right))]
+    body = window_body(cols, layout=row_layout(24, "x"))
+    # A full-screen dim behind the window: figure-ground (verify_gestalt g_scrim).
+    # corner 0: a frame otherwise takes the theme's corner (0.2 of its SHORT side), and a full-screen
+    # scrim then rounds into a giant pill that leaves the screen corners undimmed (seen in Studio 2026-12-04)
+    scrim = {"type": "frame", "name": "Scrim", "colour": "#000000", "alpha": 0.5,
+             "outline": False, "corner": 0, "size": [1, 0, 1, 0]}
+    spec = page(name, [scrim, window(title, 2 * SETTINGS_ROW_W + 24 + 56, 580, accent, body)],
+                theme=theme)
+    # The page gates its own strings pseudo-localised: settings captions are
+    # exactly the text that runs long in German and Portuguese.
+    spec["pseudoLoc"] = True
+    return spec

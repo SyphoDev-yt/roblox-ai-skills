@@ -328,7 +328,7 @@ def katana(name, length=3.6, curve=0.18):
     return finish(ob, uv_blade, smooth=False)
 
 
-def asta_sword():
+def great_sword():
     """Broad, flat, slab-like greatsword: wide rectangular blade, chipped tip
     notch, plain guard, long wrapped grip."""
     bm = bmesh.new()
@@ -340,7 +340,7 @@ def asta_sword():
     for i in range(6):
         box(bm, (0, 0, 0.22 + i * 0.15), (0.24, 0.24, 0.05), rz=math.radians(45))
     sphere(bm, (0, 0, 1.17), 0.12, sub=1)                              # pommel
-    ob = new_ob("sword_asta", bm)
+    ob = new_ob("sword_great", bm)
     return finish(ob, uv_blade, smooth=False)
 
 
@@ -416,7 +416,7 @@ def water_spear():
 
 def wave_blade():
     """A THICK crescent wave (lens cross-section, tapered horns) in the XY
-    plane bulging +Y (forward): Black Divider / Getsuga waves."""
+    plane bulging +Y (forward): crescent sword waves."""
     bm = bmesh.new()
     span, nu, nv = math.radians(150), 48, 8
     rows = []
@@ -684,7 +684,7 @@ def main():
     reset()
     for i, s in enumerate(((1, 0.8, 0.9), (1.2, 0.7, 0.6), (0.8, 0.9, 1.1), (1.3, 1.0, 0.5), (0.9, 0.6, 0.8))):
         export(rock(f"rock_{i}", i + 1, s))
-    for fn in (crater_rim, rock_spire, rock_fist, ice_cluster, ice_block, asta_sword, light_sword, spear, axe, water_spear,
+    for fn in (crater_rim, rock_spire, rock_fist, ice_cluster, ice_block, great_sword, light_sword, spear, axe, water_spear,
                wave_blade, fist_arm, chain_link, chain_spike, portal_ring):
         export(fn())
     export(katana("katana"))

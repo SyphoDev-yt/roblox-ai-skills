@@ -255,6 +255,8 @@
     SurfaceAppearance: { AlphaMode: "Overlay", Color: [1, 1, 1], ColorMap: "", EmissiveMask: "", EmissiveStrength: 1, EmissiveTint: [1, 1, 1] },
     ColorCorrectionEffect: { Brightness: 0, Contrast: 0, Enabled: true, Saturation: 0, TintColor: [1, 1, 1] },
     BloomEffect: { Enabled: true, Intensity: 1, Size: 24, Threshold: 2 },
+    DepthOfFieldEffect: { Enabled: true, FarIntensity: 0.75, FocusDistance: 50, InFocusRadius: 30, NearIntensity: 0.75 },
+    BlurEffect: { Enabled: true, Size: 24 },
     Folder: {}, Model: {},
   };
   SIM.DEFAULTS = DEFAULTS;
@@ -326,6 +328,7 @@
       this.tweens = [];
       this.timers = [];
       this.shakes = [];
+      this.dims = [];
       this.fovs = [];
       this.overlays = [];
       this.bloomOff = [];
@@ -337,7 +340,7 @@
       this.cam = def.camera && def.camera.pos ? { pos: def.camera.pos.slice(), at: def.camera.at.slice(), fov: def.camera.fov || 70 } : null;
       this.camTween = null;
       this.rig = def.rig ? prepRig(def.rig) : null;
-      // extra rigs: copies of the caster (Naruto's clones) with their own keys, visible in show=[t0, t1]
+      // extra rigs: copies of the caster (shadow clones) with their own keys, visible in show=[t0, t1]
       this.actors = (def.actors || []).map((a) => Object.assign(prepRig(a), { name: a.name, show: a.show || [0, 1e9] }));
       this.actorCF = {};
       this.foe = {};
@@ -436,13 +439,15 @@
       const act = e.do || e.action;
       if (act === "hit") { this.hits = this.hits || []; this.hits.push(Object.assign({ at: now }, e)); this.hitFoe(e, now); return; }
       if (act === "face") { this.faces = this.faces || []; this.faces.push({ at: now, face: e.face, actor: e.actor || null }); return; }   // Studio: h.setFace swaps the head decal
+      // world dimming (anime selective darkening): lit surfaces, sky and ground dim; unlit effects keep their brightness
+      if (act === "world") { this.dims.push({ t0: e.t || 0, to: e.dim == null ? 0 : e.dim, time: e.time || 0 }); return; }
       if (act === "shake") { this.shakes.push({ t0: e.t || 0, amp: e.amp || 0.5, freq: e.freq || 30, time: e.time || 0.3 }); return; }
       if (act === "fov") {
         // FOV punch, layered on whatever fov the camera has (the Luau camera driver re-bases each frame, so a camera fov tween is fine)
         this.fovs.push({ t0: e.t || 0, by: e.by || -8, i: e.i || 0.05, o: e.o || 0.35 }); return;
       }
       if (act === "bloom") { this.bloomOff.push({ t0: e.t || 0, time: e.time || 0.1 }); return; }   // Studio: the place's own BloomEffects off for a moment
-      if (act === "overlay") { this.overlays.push(Object.assign({ t0: e.t || 0, kind: e.kind || "lines", time: e.time || 1, color: e.color || [1, 1, 1], transparency: e.transparency == null ? 0.2 : e.transparency, fin: e.fin == null ? 0.08 : e.fin, fout: e.fout == null ? 0.2 : e.fout, size: e.size || 0.11 }, e.kind === "lines" ? { image: e.image || "sim:focus_lines", spin: e.spin !== false, rot: e.rot || 0, scale: e.scale || 1.08, seed: e.seed || 1 } : {})); return; }
+      if (act === "overlay") { this.overlays.push(Object.assign({ t0: e.t || 0, kind: e.kind || "lines", time: e.time || 1, color: e.color || [1, 1, 1], transparency: e.transparency == null ? 0.2 : e.transparency, fin: e.fin == null ? 0.08 : e.fin, fout: e.fout == null ? 0.2 : e.fout, size: e.size || 0.11 }, e.kind === "lines" ? { image: e.image || "sim:focus_lines", fit: e.fit || null, spin: e.spin !== false, rot: e.rot || 0, scale: e.scale || 1.08, seed: e.seed || 1 } : {})); return; }
       if (act === "ghost") {
         // an afterimage of the rig's current pose that fades out (dash/teleport)
         const src = e.actor ? this.actorCF[e.actor] : this.rigCF;
@@ -894,6 +899,14 @@
       }
     }
     // ---------------------------------------------------- queries for renderers
+    worldDim() {
+      let v = 0;
+      for (const d of this.dims || []) {
+        const k = d.time > 0 ? Math.min(1, Math.max(0, (this.time - d.t0) / d.time)) : (this.time >= d.t0 ? 1 : 0);
+        v = v + (d.to - v) * k * k * (3 - 2 * k);
+      }
+      return v;
+    }
     shakeOffset() {
       let o = [0, 0, 0];
       for (const s of this.shakes) {
@@ -1175,7 +1188,7 @@
     const emitInst = (it, parentVar) => {
       const v = `i${n++}`;
       const cls = it.ClassName;
-      const inLighting = cls === "ColorCorrectionEffect" || cls === "BloomEffect";
+      const inLighting = cls === "ColorCorrectionEffect" || cls === "BloomEffect" || cls === "DepthOfFieldEffect" || cls === "BlurEffect";
       L.push(`  local ${v} = Instance.new(${JSON.stringify(cls)}); ${v}.Name = ${JSON.stringify(it.Name)}`);
       const d = DEFAULTS[cls] || {};
       for (const k in it.p) {
@@ -1311,7 +1324,8 @@ end
         if (isPartCF && !e.by) goal = `h.origin and h.origin * ${goal} or ${goal}`;
         const from = e.from !== undefined ? `x.${e.prop} = ${luauVal(e.prop, decodeProp(it, e.prop, e.from), it && it.ClassName, texMap)}; ` : "";
         L.push(`  task.delay(${t}, function() local x = ${tgt}; ${from}TweenService:Create(x, TweenInfo.new(${e.time || 0.25}, Enum.EasingStyle.${e.style || "Quad"}, Enum.EasingDirection.${e.dir || "Out"}, 0, ${e.reverses ? "true" : "false"}), {${e.prop} = ${goal}}):Play() end)`);
-      } else if (act === "shake") L.push(`  task.delay(${t}, function() camfx("shake", {amp = ${e.amp || 0.5}, freq = ${e.freq || 30}, time = ${e.time || 0.3}}) end)`);
+      } else if (act === "world") L.push(`  task.delay(${t}, function() TweenService:Create(Lighting, TweenInfo.new(${e.time || 0.01}, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {ExposureCompensation = ${(-2.2 * (e.dim || 0)).toFixed(3)}}):Play() end)`);
+      else if (act === "shake") L.push(`  task.delay(${t}, function() camfx("shake", {amp = ${e.amp || 0.5}, freq = ${e.freq || 30}, time = ${e.time || 0.3}}) end)`);
       else if (act === "bloom") L.push(`  task.delay(${t}, function() local was = {}; for _, b in Lighting:GetChildren() do if b:IsA("BloomEffect") and not table.find(h.lighting or {}, b) then was[b] = b.Enabled; b.Enabled = false end end; task.delay(${e.time || 0.1}, function() for b, v in was do b.Enabled = v end end) end)`);
       else if (act === "fov") L.push(`  task.delay(${t}, function() camfx("fov", {by = ${e.by || -8}, i = ${e.i || 0.05}, o = ${e.o || 0.35}}) end)`);
       else if (act === "overlay") { const c = e.color || [1, 1, 1];

@@ -38,7 +38,7 @@ function collect(w, def) {
 // beam (top at Attachment0 / a trail's head) and its WIDTH across it (measured 2026-10-27, probes/
 // beam_uv_sheet.jpg). Sim beam textures run along their width, so every Beam/Trail texture is
 // exported as a transposed copy "<id>__vt" (tools/sync_vt.py writes the PNG). Without it the
-// Kamehameha drew as ~9 blocks with streaks running ACROSS the beam.
+// beam drew as ~9 blocks with streaks running ACROSS the beam.
 function transposeBeamTextures(def) {
   const d = JSON.parse(JSON.stringify(def));
   const walk = (n) => {
@@ -51,7 +51,7 @@ function transposeBeamTextures(def) {
 }
 
 // Roblox draws a SurfaceAppearance's EMISSIVE everywhere the mask's colour is bright, ignoring the ColorMap's alpha
-// (v4 take: the Rasenshuriken disc was a glowing white square, the Kamehameha crack decal a blue rectangle). The
+// (v4 take: a spinning disc was a glowing white square, a crack decal a blue rectangle). The
 // sim's textures are white + alpha, so the mask is exported as a premultiplied copy "<id>__em" (black where
 // transparent; tools/sync_vt.py writes it).
 function premultipliedEmissive(def) {
@@ -106,7 +106,7 @@ function kit(def) {
   L.push(``);
   L.push(`function M.buildTemplate(assets, parent)`);
   L.push(`  local folder = Instance.new("Folder"); folder.Name = M.NAME`);
-  L.push(`  local I = {}   -- instances in a table: big kits (a shrine, a Susanoo) passed Luau's 200-local limit as locals`);
+  L.push(`  local I = {}   -- instances in a table: big kits (a shrine, a giant spirit armour) passed Luau's 200-local limit as locals`);
   let n = 0;
   const refs = [];
   const texProps = { Texture: 1, TextureID: 1, ColorMap: 1, EmissiveMask: 1 };
@@ -132,7 +132,7 @@ function kit(def) {
     if (cls === "ParticleEmitter") L.push(`  ${v}.Rate = ${it.p.Rate > 0 ? lv("Rate", it.p.Rate) : 0}`);
     if (cls === "Highlight") { const raw = it.spec.props && it.spec.props.Adornee; if (raw === "Dummy" || (raw && raw.Ref === "Dummy")) L.push(`  ${v}:SetAttribute("AdorneeCaster", true)`); else if (raw === "Foe" || (raw && raw.Ref === "Foe")) L.push(`  ${v}:SetAttribute("AdorneeTarget", true)`); else if (typeof raw === "string" && raw.startsWith("Actor:")) L.push(`  ${v}:SetAttribute("AdorneeActor", ${JSON.stringify(raw.slice(6))})`); }
     if (it.isA("BasePart")) L.push(`  ${v}.Anchored = true; ${v}.CanCollide = false; ${v}.CanQuery = false; ${v}.CanTouch = false; ${v}.CastShadow = false`);
-    if (cls === "ColorCorrectionEffect" || cls === "BloomEffect") L.push(`  ${v}:SetAttribute("InLighting", true)`);
+    if (cls === "ColorCorrectionEffect" || cls === "BloomEffect" || cls === "BlurEffect" || cls === "DepthOfFieldEffect") L.push(`  ${v}:SetAttribute("InLighting", true)`);
     L.push(`  ${v}.Parent = ${parentVar}`);
     for (const c of it.children) emit(c, v);
   };
@@ -144,7 +144,7 @@ function kit(def) {
   L.push(`  return folder`);
   L.push(`end`);
   L.push(``);
-  L.push(`-- opts (game mode, 2026-10-30 Awakened Arena): {game = true} keeps the caster's root under the game's physics,`);
+  L.push(`-- opts (game mode, 2026-10-30): {game = true} keeps the caster's root under the game's physics,`);
   L.push(`-- {screen = false} drops the screen-space pieces (Lighting effects, the IF* impact-frame rig) so a move someone`);
   L.push(`-- else throws never grades or blanks this player's screen. No opts = the showcase behaviour, unchanged.`);
   L.push(`function M.spawn(origin, template, opts)`);
@@ -168,12 +168,14 @@ function kit(def) {
   L.push(`function M.preload(template)`);
   L.push(`  local list = {}`);
   L.push(`  local seen = {}`);
-  // PreloadAsync on a SurfaceAppearance does not reliably fetch its maps: the Kamehameha crater drew
-  // as a solid tinted square until its ColorMap streamed in (Goku run 2). Ask for every map by id too.
+  // PreloadAsync on a SurfaceAppearance does not reliably fetch its maps: a crater plane drew
+  // as a solid tinted square until its ColorMap streamed in. Ask for every map by id too.
   L.push(`  for _, d in template:GetDescendants() do`);
   L.push(`    table.insert(list, d)`);
   L.push(`    if d:IsA("SurfaceAppearance") then for _, k in {"ColorMap", "EmissiveMask", "NormalMap", "MetalnessMap", "RoughnessMap"} do local ok, v = pcall(function() return d[k] end); if ok and typeof(v) == "string" and v ~= "" and not seen[v] then seen[v] = true; table.insert(list, v) elseif ok and typeof(v) == "Content" and v.Uri and not seen[v.Uri] then seen[v.Uri] = true; table.insert(list, v.Uri) end end end`);
-  L.push(`    if d:IsA("MeshPart") then for _, k in {"MeshId", "TextureID"} do local v = d[k]; if v ~= "" and not seen[v] then seen[v] = true; table.insert(list, v) end end end`);
+  // (2026-12-04) never preload a MeshId as a STRING: PreloadAsync fetches a bare id string as an image, so every mesh logs
+  // "Asset type does not match" (seen in a real game). The MeshPart instance is already in the list and loads its mesh.
+  L.push(`    if d:IsA("MeshPart") then local v = d.TextureID; if v ~= "" and not seen[v] then seen[v] = true; table.insert(list, v) end end`);
   L.push(`  end`);
   L.push(`  local failed = 0`);
   L.push(`  game:GetService("ContentProvider"):PreloadAsync(list, function(_, status) if status ~= Enum.AssetFetchStatus.Success then failed += 1 end end)`);
@@ -205,7 +207,7 @@ function kit(def) {
     L.push(`  {name = ${JSON.stringify(a.name)}, show = {${(a.show || [0, 1e9]).join(", ")}}, rig = ${r}},`);
   }
   L.push(`}`);
-  L.push(`M.FOLLOW = {${follow.map(([pth, part, off]) => `{${JSON.stringify(pth)}, ${JSON.stringify(part)}, CFrame.new(${off[0]}, ${off[1]}, ${off[2]}) * CFrame.Angles(math.rad(${off[3]}), math.rad(${off[4]}), math.rad(${off[5]}))}`).join(", ")}}`);
+  L.push(`M.FOLLOW = {${follow.map(([pth, part, off]) => `{${JSON.stringify(pth)}, ${JSON.stringify(part)}, CFrame.new(${off[0] || 0}, ${off[1] || 0}, ${off[2] || 0}) * CFrame.Angles(math.rad(${off[3] || 0}), math.rad(${off[4] || 0}), math.rad(${off[5] || 0}))}`).join(", ")}}`);
   L.push(`local JOINTS = {"Torso", "Head", "RightArm", "LeftArm", "RightLeg", "LeftLeg"}
 local LIMBS = {"RightArm", "LeftArm", "RightLeg", "LeftLeg"}
 local function easeV(style, dir, a)
@@ -424,7 +426,7 @@ function M.animate(h, character)
     local cast = game:GetService("ReplicatedStorage"):FindFirstChild("Showcase")
     cast = cast and cast:FindFirstChild("Cast")
     for _, a in M.ACTORS do
-      -- an actor copies the caster, another rig ("model" = a Showcase.Cast name: The World, Vegeta) or the target ("@target")
+      -- an actor copies the caster, another rig ("model" = a Showcase.Cast model name) or the target ("@target")
       local src = character
       if a.rig.model == "@target" then src = h.target elseif a.rig.model then src = cast and cast:FindFirstChild(a.rig.model) end
       if not src then warn("[" .. M.NAME .. "] no model for actor " .. a.name .. " (" .. tostring(a.rig.model) .. ")"); continue end
@@ -447,7 +449,7 @@ function M.animate(h, character)
   local hold = M.DURATION + 0.6
   local conn
   -- game mode drives the joints on Stepped: on a live character the Animator rewrites Motor6D.Transform after
-  -- RenderStepped, so poses written there never showed (2026-10-30, Awakened Arena: the effects played, the body
+  -- RenderStepped, so poses written there never showed (2026-10-30, in a real game: the effects played, the body
   -- stood idle). Stepped runs after the animation step, so these poses win. The showcase (anchored dummies)
   -- keeps RenderStepped, unchanged.
   conn = (h.game and RunService.Stepped or RunService.RenderStepped):Connect(function()
@@ -553,11 +555,33 @@ end
   }
   play = play.replace(/for _, d in h\.lighting do d:Destroy\(\) end end\)/, "for _, d in h.lighting do d:Destroy() end; if h.restoreStage then h.restoreStage() end end)");
   play = play.replace("function M.play(h)\n", "function M.play(h)\n  if h.caster then M.animate(h, h.caster) end\n  for _, d in h.folder:GetDescendants() do if d:IsA(\"Highlight\") and d:GetAttribute(\"AdorneeCaster\") then d.Adornee = h.caster end; if d:IsA(\"Highlight\") and d:GetAttribute(\"AdorneeTarget\") then d.Adornee = h.target end; if d:IsA(\"Highlight\") and d:GetAttribute(\"AdorneeActor\") and h.actorModels then d.Adornee = h.actorModels[d:GetAttribute(\"AdorneeActor\")] end end\n");
+  // roblox-shader-fx (2026-12-01): on mobile there is no refraction (Roblox staff, 2025), so a hidden-glass lens (Glass +
+  // a Highlight with fill and outline transparency 1) only costs a Highlight: remove that Highlight. Without it the glass
+  // draws nothing at Transparency > 1 (measured), and the timeline can still address the part. The fallback layers carry it.
+  play = play.replace("function M.play(h)\n", "function M.play(h)\n  do local UIS = game:GetService(\"UserInputService\"); if UIS.TouchEnabled and not UIS.KeyboardEnabled then for _, d in h.folder:GetDescendants() do if d:IsA(\"Highlight\") and d.Parent and d.Parent:IsA(\"BasePart\") and d.Parent.Material == Enum.Material.Glass and d.FillTransparency >= 1 and d.OutlineTransparency >= 1 then d:Destroy() end end end end\n");
   // game mode: camera, shake, FOV, overlays and bloom only play where h.screen is allowed, and a timeline set on a
   // piece spawn() dropped (the IF* rig) is skipped instead of erroring
   play = play.replace(/task\.delay\(([0-9.]+), function\(\) (camfx\(|local was = \{\}; for _, b in Lighting|overlay\(h,|local cam = workspace\.CurrentCamera)/g, "task.delay($1, function() if h.screen == false then return end; $2");
   play = play.replace(/task\.delay\(([0-9.]+), function\(\) find\(h, ("[^"]+")\)\.(\w+) = /g, "task.delay($1, function() local x = find(h, $2); if not x then return end; x.$3 = ");
   play = play.replace("  do local cam = workspace.CurrentCamera;", "  if h.screen ~= false then local cam = workspace.CurrentCamera;");
+  // world dims ({"do": "world"}, the drawn cel "dim the world, not the effect"; fixed 2026-11-10): vfxsim exports
+  // them as a tween of Lighting.ExposureCompensation to an ABSOLUTE value that the screen gate above missed, so in
+  // game mode a move someone else threw dimmed this player's world, and a move whose last dim is not 0 (a cel
+  // beam ends at -0.66) left it dark for good. Now: relative to the exposure when play() starts
+  // (h.exposureBase, or one the caller set), skipped where h.screen == false unless the caller opts in with
+  // h.dim = true (roblox-cutscene does), never with h.dim = false, and eased back to the base at DURATION.
+  const DIM_GATE = "if h.dim == false or (h.screen == false and h.dim ~= true) then return end; ";
+  play = play.replace(/task\.delay\(([0-9.]+), function\(\) TweenService:Create\(Lighting, (TweenInfo\.new\([^)]*\)), \{ExposureCompensation = (-?[0-9.]+)\}/g,
+    `task.delay($1, function() ${DIM_GATE}TweenService:Create(Lighting, $2, {ExposureCompensation = (h.exposureBase or 0) + $3}`);
+  const dims = (def.timeline || []).filter((e) => (e.do || e.action) === "world").sort((a, b) => (a.t || 0) - (b.t || 0));
+  if (dims.length) {
+    let head = "function M.play(h)\n  if h.exposureBase == nil then h.exposureBase = Lighting.ExposureCompensation end\n";
+    if (dims[dims.length - 1].dim) head += `  task.delay(M.DURATION, function() ${DIM_GATE}TweenService:Create(Lighting, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {ExposureCompensation = h.exposureBase}):Play() end)\n`;
+    play = play.replace("function M.play(h)\n", head);
+  }
+  // a tween's from_ start ("local x = find(..); x.CFrame = CFrame.new(..); TweenService:Create(..)") is effect space
+  // too: without this the part starts at the WORLD origin and flies to its (origin-relative) tween target
+  play = play.replace(/(local x = find\(h, "[^"]+"\);(?: if not x then return end;)? x\.CFrame = )(CFrame\.new\()/g, "$1(h.origin or CFrame.new()) * $2");
   L.push(play.trimEnd());
   L.push(`return M`);
   return { lua: L.join("\n"), assets: A };

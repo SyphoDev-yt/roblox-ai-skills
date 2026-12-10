@@ -20,7 +20,15 @@
 
 local T = workspace.Terrain
 local Stats = game:GetService("Stats")
-local INNER, OUTER, STEP = 1024, 2560, 512
+local OUTER, STEP = 2560, 128
+-- The ring starts at the MAP'S OWN EDGE, read from the served terrain meta. It used to start at a
+-- fixed 1024 studs, which assumed a 2048-wide map: a 768-wide island got a dry moat between its
+-- edge (384) and the ring, and the sea read as a floating square.
+local HttpService = game:GetService("HttpService")
+local meta = HttpService:JSONDecode(HttpService:GetAsync("http://127.0.0.1:{port}/terrain/meta.json"))
+local g = meta.grid
+local MX0, MZ0 = g.x0 + (meta.offset and meta.offset[1] or 0), g.z0 + (meta.offset and meta.offset[2] or 0)
+local MX1, MZ1 = MX0 + g.nx * g.voxel, MZ0 + g.nz * g.voxel
 
 local lift = T:GetAttribute("Lift") or 8
 local low, high = T:GetAttribute("TideLow") or 28, T:GetAttribute("TideHigh") or 44
@@ -36,7 +44,7 @@ task.spawn(function()
 		local n = 0
 		for z = -OUTER, OUTER - 1, STEP do
 			for x = -OUTER, OUTER - 1, STEP do
-				if not (x >= -INNER and x + STEP <= INNER and z >= -INNER and z + STEP <= INNER) then
+				if not (x >= MX0 and x + STEP <= MX1 and z >= MZ0 and z + STEP <= MZ1) then
 					local cx, cz = x + STEP / 2, z + STEP / 2
 					T:FillBlock(CFrame.new(cx, (floorBottom + waterBottom) / 2, cz),
 						Vector3.new(STEP, waterBottom - floorBottom, STEP), Enum.Material.Basalt)

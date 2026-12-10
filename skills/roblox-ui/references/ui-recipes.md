@@ -1,6 +1,6 @@
 # UI recipes: the numbers, not the vibes
 
-Collected from public Roblox UI guides. This file exists so that
+Collected from public Roblox UI guides and Roblox's own docs. This file exists so that
 "make it look like Roblox" is a table of values a generator can honour, not a
 judgement call made fresh every time.
 
@@ -75,9 +75,11 @@ the counters of `O` and `P` do not fill in properly at small sizes. Bevel fixes 
 | Touch target minimum | **44 pt**; action buttons **70x70** small screens, **120x120** larger | mobile UI guidance |
 | Anchor point granularity | steps of **0.5** | UI-basics guide |
 
-`UIStroke` **does not support Scale, only Offset**. That is a stated Roblox
-limitation, and it is the one legitimate reason a generator emits a pixel value
-where everything else is scale.
+~~`UIStroke` does not support Scale, only Offset.~~ **OUT OF DATE since 2025-12-04**:
+`UIStroke.StrokeSizingMode = ScaledSize` makes Thickness a fraction of the parent's
+shortest axis. The skill still emits pixel strokes on purpose: pages are authored at a
+reference resolution and scaled by one `UIScale`, which scales pixel strokes too. See
+section 11.
 
 ---
 
@@ -101,16 +103,14 @@ coordinate space that is genuinely 0 to 1.
 **One frame per page, and it is not optional.** Both guides make the same point
 from opposite directions: every element of a screen goes inside a single
 `BackgroundTransparency = 1` frame so that a scripter toggles one `.Visible`
-instead of twelve. The improve-UI guide makes the same
-point: make the frame first.
+instead of twelve. The improve-UI guide builds the whole panel first, then admits
+it should have made the frame at the start.
 
 **`CanvasGroup` is how you clip properly.** It renders all descendants as one
 rasterised layer, so `UICorner` and `UIGradient` on the group apply to the whole
 group rather than per child. Use it when a header needs to be clipped into a
 rounded panel. Note this is a genuinely different mechanism from
-`ClipsDescendants`, which **does not clip rotated descendants**. An angled header inside a
-clipping parent lints clean and throws diagonal bands across the screen; use a
-`UIGradient` with a hard transparency step instead.
+`ClipsDescendants`, which did not clip rotated descendants until late 2026 (see section 11).
 
 **ZIndex layering within one element:** shadow `0`, background `1`, header `2`,
 text `3`. Keep the ladder consistent across elements or overlapping panels fight.
@@ -215,10 +215,62 @@ shadow will not share a light direction across a set.
 - **`UIAspectRatioConstraint` inside `UIGridLayout` cells**, or grid tiles distort
   on a different aspect ratio.
 - **Respect `ScreenInsets`** for notches and Dynamic Island.
+- **Lock the orientation the pages were checked at.** `StarterGui.ScreenOrientation`
+  defaults to `Sensor`, so an unlocked landscape UI goes portrait when the phone is held
+  upright. `UIController.client.lua` locks `LandscapeSensor` unless a page declares
+  otherwise; `verify_ui.py --orientation sensor` shows what portrait would do.
+- **Every page works with a gamepad alone**: a controller key on each HUD button that opens a
+  page (`"gamepad"`), the first control selected on open, focus trapped in the page, B to
+  close, explicit `"next"` neighbours where the geometric guess is wrong. Wired by
+  `UIController.client.lua` (SKILL.md section 5).
+- **Leave room for translation** (about +30-40%) and never put words in an image; see
+  `localization.md` and `verify_ui.py --pseudo-loc`.
 - **Keep the thumbstick zone (bottom left), the jump zone (bottom right) and the
   top bar clear.**
 - Grid density **4x4 desktop down to 3x3 mobile**.
 - Test in the Studio **Device Emulator**, not just at one window size.
+
+---
+
+## 11. What Roblox added in 2025-26, and what public guides teach
+
+Read from the DevForum announcements themselves, with the property names and types checked against
+rbx-dom's reflection database (v745). Every row here is LIVE (publishable) unless marked.
+
+| Feature | Released | Properties | What it replaces |
+|---|---|---|---|
+| **UIShadow** | 2026-06-23 | `BlurRadius` UDim (up to 1000), `Color`, `Transparency`, `Offset` UDim2, `Spread` UDim2, `ZIndex` (negative only), `Enabled`; several per element; does not affect layout | the duplicate Shadow frame (which needed a wrapper so a UIListLayout would not lay it out) |
+| UIShadow upgrade | 2026-11-05 | `Mode` = `ApplyShadowMode.Text` (shadow follows the glyphs), `Inset` (shadow inside: wells, pressed states), `ShowBehindParent = false` (knockout, for glass), a child `UIGradient` tints the shadow | text-shadow hacks, recessed-slot images |
+| **Per-corner radius** | 2026-06-23 | `UICorner.TopLeftRadius/TopRightRadius/BottomRightRadius/BottomLeftRadius` (UDim); `CornerRadius` sets all four. Do not set both in one StyleRule | tab headers, speech bubbles, one-sided callouts as images |
+| **UIStroke improvements** | 2025-12-04 | `BorderStrokePosition` Outer (default) / Center / Inner; `BorderOffset` UDim; `StrokeSizingMode` FixedSize / ScaledSize; **multiple border strokes per object** (only one contextual); give stacked strokes different `ZIndex` or their order is undefined; keep under ~300 on screen | the invisible frames used for layered outlines; the skill's old Highlight frame |
+| **UIGradient types** | 2026-10-29 | `Type` Linear / Radial / Conical / Elliptical, `TileMode` Clamp / Repeat / Mirror, `Scale`. Radial and Elliptical: time 0 is the centre. Known issue at release: banding on dark gradients | glow images, radial progress rings (Conical), vignettes |
+| **ClipsDescendants clips rotated children** | phase 2 on 2026-09-24, permanent from November 2026 | `StarterGui.ClipsDescendantsSupportsRotation` (being removed). A rotated PARENT still cannot clip its children unless it is inside a CanvasGroup | trap #3 in SKILL.md, now mostly gone |
+| **ParticleEmitter2D** | **STUDIO BETA 2026-11-19, cannot publish** | Rate, Speed, SpreadAngle, Acceleration, Drag, Lifetime, Color/Size/Transparency sequences, Squash, flipbooks, `:Emit(n)` | 3D ParticleEmitter in screen space, hand-made flipbooks |
+| **UI Styling** | 2026-01-20 (StyleQuery 2026-04-09, transitions 2026-05-21) | StyleSheet + StyleRule, `$Token`s, themes, `:hover`, `.tag` selectors, StyleLink | per-instance property copies; a re-skin becomes a theme swap |
+
+Rare caveats from the release notes:
+- A UIStroke with `LineJoinMode` Bevel or Miter on an element that has a UICorner is forced to Round. This
+  is a border-stroke issue; the skill's Bevel is on CONTEXTUAL text strokes.
+- UIShadow looks jagged on elements with a large corner radius.
+- Keep under ~100 UIShadows on screen.
+- **Rojo**: 7.4.1 and 7.6.1 both refuse a `.model.json` with these properties (measured). The Luau builder
+  works today. `ui_build.py` warns when a model needs a newer Rojo.
+
+**From public UI guides**:
+
+| Claim | Source | Status |
+|---|---|---|
+| A bright INNER rim, 3-5px at 1080p, in a lighter tint of the face's own colour (bright yellow on gold, not white), is on every coloured face | cartoony and stud Figma guides | EXAMPLE. The old inset Highlight frame failed because of its GAP; the native Inner stroke is flush. Now `"rim"` |
+| Hard text shadow: offset Y 3-4, blur 0, black at 100% | a stud-style guide | EXAMPLE. Now `"textShadow"` |
+| Text stroke scales with text size: about 5 on titles, 3 on buttons, 2 on small labels | two guides | EXAMPLE. Set `textStroke` per label; the theme default is a heading value |
+| Text stroke join: Round (one guide) vs Miter fine (another) vs Bevel (this file, section 2) | conflicting | UNSETTLED. Keep Bevel until a Studio render of small stroked text compares the three |
+| Official Roblox button: stroke white Thickness 4 Transparency 0.5 Border, CornerRadius 0.2, UIPadding 0.1, MaxTextSize 40, AutoButtonColor off when a custom hover exists | Roblox Creators "How to style your UI" | EXAMPLE (Roblox's own demo). A translucent light rim is a valid premium look |
+| Rounded progress bar: the track is a CanvasGroup with the fill inside, or a small fill pokes out as a pill | a UI tips guide | EXAMPLE |
+| `UIGradient` on text MULTIPLIES TextColor3: set the text white for the gradient to show | an icon guide | consistent with the skill's own white-under-gradient rule |
+| Gloss = a translucent white band over the top ~35% of a face, not a stroke | a UI guide | observed |
+| Hover grow `TweenInfo.new(0.3, Back, Out)`, return `TweenInfo.new(0.15, Sine, Out)`; hover and click sounds on every button | a button-motion guide | one guide's numbers; the theme's motion values stay the default |
+| Menus slide up from Y 1.2 in 0.15-0.2s, Back easing, with a background blur | a UI guide | OPINION. Many games open menus instantly; offer as an option only |
+| Battlegrounds games: dark translucent circles/pills with white icons as the top-left meta buttons (TopbarPlus) | a battlegrounds UI guide | observed |
 
 ---
 

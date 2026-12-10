@@ -58,7 +58,8 @@ then `--id <name>` for its exact contract. Examples to read for style:
    separately (a bolt, a trigger, a wheel) and animate them as separate MeshParts.
 4. **The 20,000-triangle MeshPart cap is enforced by the converter** (exit 1).
    Hard-surface props land in the hundreds; if you hit the cap you are modelling
-   detail that belongs in a texture or a decal.
+   fine surface detail that belongs in a texture or a decal. Windows, doors,
+   frames, trim and panel gaps are NOT that: they stay modelled with depth.
 5. **CPU renders judge SHAPE only.** Emissive and metal look washed out on the
    CPU sheet. Judge colour in Studio, not on the sheet.
 

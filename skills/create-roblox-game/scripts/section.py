@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Run the pipeline one SECTION at a time, with a gate and a handoff between.
 
-WHY THIS EXISTS. A one-shot, whole-game run does not fit in one Claude Code
-usage window (a plan with a 5-hour limit cannot carry the whole pipeline). So
-the build is prompted in six sections: you approve each one, then CLEAR THE
-SESSION before the next. That breaks two assumptions the rest of this skill
-was built on:
+WHY THIS EXISTS. A build can run end to end, or one section per session for
+people who want to stop and check between sections (and a Claude Code plan with
+a 5-hour usage limit may not carry the whole pipeline in one go). In section
+mode the build is prompted in six sections: you approve each one, then CLEAR THE
+SESSION before the next. That breaks two assumptions this skill was built on:
 
   1. "The run does not stop until the game is complete." In section mode it
      stops at every section boundary, and only there.
@@ -48,28 +48,35 @@ RUN_LOG = SKILLS / "roblox-build-orchestrator" / "scripts" / "run_log.py"
 CODE_CHECK = SKILLS / "roblox-code" / "scripts" / "check.py"
 
 sys.path.insert(0, str(HERE))
-from validate import ARTIFACTS  # noqa: E402  one definition of "a stage's artifact"
+from validate import ARTIFACTS, artifact_paths  # noqa: E402  one definition of "a stage's artifact"
 
 # The six sections, mapped onto this skill's pipeline stages. The map blockout
-# goes with code because the loop is PLAYED before art, the full map goes with
+# goes with code because the loop is PLAYED before art, the dressed map goes with
 # the other visual assets, VFX goes with motion and sound. Budgets are
 # suggestions, in minutes.
 SECTIONS = {
     1: {
         "aliases": ['research', 'plan', 'planning', 'design'],
-        "uses": ['web research (WebSearch/WebFetch, or a research skill if you have one)', 'create-roblox-game (the design contract)'],
+        "uses": ['roblox-market-research', 'game-feasibility', 'a research skill if you have one',
+                 'create-roblox-game (the design contract)'],
         "title": "Research and design",
         "budget_min": 45,
         "pipeline": "0 preflight, 1 research, 2 design, 2a game plan, 2b asset plan",
         "scope": [
-            "Ask for Roblox Studio screen access, then run preflight.py.",
+            "Run preflight.py.",
             "Start the ledger ONCE: run_log.py init --dir <abs> --run <game-slug>. Never again. "
             "One ledger per game.",
-            "If the prompt NAMES A GENRE (battlegrounds, incremental, ...), that genre is fixed: "
-            "research THAT genre - what its top games do, what is saturated, where the gap is - "
-            "and make every call inside it yourself (theme, twist, core loop, scope). If no genre "
-            "is named, pick one and argue for it. Either way, cite sources you opened and do not "
-            "present options: making you choose between them is an intervention.",
+            "If the prompt NAMES A GENRE (battlegrounds, incremental, ...), that genre is the "
+            "brief and is fixed: research THAT genre - what its top games do, what is "
+            "saturated, where the gap is - and make every call inside it yourself (theme, twist, "
+            "core loop, scope). If no genre is named, pick one and argue for it. Either way, cite "
+            "sources you opened and do not present options: choosing between them is an intervention.",
+            "Market read with roblox-market-research, scans ONE AT A TIME: market_scan.py (6+ queries, "
+            "--pages 3 --top 400, loose --match) into design/research/, then its step 3b: read EVERY "
+            "matching row and run lifecycle.py, plus the leader's RoTrends trend. Only an INFANCY or "
+            "early-GROWTH niche is pitched. A named genre is never swapped: the rule "
+            "governs the twist, theme and sub-niche inside it. Then game-feasibility score.py -> "
+            "design/scorecard.md; the plan answers every dimension under 5. Commands: references/pipeline.md stage 1.",
             "new_game.py, then fill design/game.json: core loop, scope, systems, plan, asset_plan.",
             "validate.py green. No code, no assets.",
         ],
@@ -84,8 +91,12 @@ SECTIONS = {
         "budget_min": 90,
         "pipeline": "3 code, 4 map BLOCKOUT only, then play the loop on placeholder art",
         "scope": [
-            "roblox-code: scaffold green on all four gates before game logic, then every system.",
-            "A placeholder-part blockout of the map, just enough to play the loop.",
+            "roblox-code: scaffold green on every check.py gate before game logic, then every system. "
+            "Parts are placed by CFrame, never Position (Rojo drops it; check_placement gates it).",
+            "A placeholder-part blockout of the map, just enough to play the loop, from the roblox-map "
+            "emitter for design/map.json's layout (blockout.py / _groves / _line / _road / _islands), "
+            "never a hand-typed builder. Keep work/map/blockout_reference.rbxmx and "
+            "blockout_manifest.json: section 3's check_contract.py needs them.",
             "Assemble in Studio (one Rojo connection) and PLAY it: the loop starts, the core "
             "verb works, the round ends. Placeholder parts are the correct look here.",
             "No meshes, UI art, animation, VFX or sound yet.",
@@ -101,9 +112,12 @@ SECTIONS = {
         "budget_min": 60,
         "pipeline": "4 map (full), 5 meshes + colour + materials, 6 ui",
         "scope": [
-            "roblox-map: the proven greybox/terrain layout, replacing the blockout. Props come from your own models or roblox-3d-model.",
-            "roblox-3d-model (+ roblox-texture-gen for colour): every mesh in asset_plan, uploaded.",
-            "roblox-ui: every screen the design names.",
+            "roblox-map: the real map, replacing the blockout. Reuse the game's own models first, "
+            "prove.py --json work/map/report.json PASS, check_contract.py green, every BlockoutLabel disabled.",
+            "roblox-3d-model: every mesh in asset_plan, routed by shape class (no Kaggle: an existing model, "
+            "organic via the HF Space, hard surface via Kiln, hair via a hair skill if you have one), coloured with "
+            "paint_texture.py, uploaded, and installed as templates (install_templates.py).",
+            "roblox-ui: every screen the design names, icons uploaded, verify_ui.py green.",
             "Fan-out workers are allowed; every one is fanned in and its manifest checked before close.",
         ],
         "ledger_stages": ["map", "3d-meshes", "ui"],
@@ -117,8 +131,12 @@ SECTIONS = {
         "budget_min": 60,
         "pipeline": "7 animation, 8 vfx, 9 sfx",
         "scope": [
-            "roblox-animation: Tier 2 (authored KeyframeSequence) first, fallback pre-authorised.",
-            "roblox-vfx: every effect in asset_plan, built from recipes harvested from your own library (see the roblox-vfx skill).",
+            "roblox-animation: Tier 2 (authored KeyframeSequence) first, fallback pre-authorised. "
+            "Upload the clips (upload_animation.py) so the ids survive publish; never ask for a right-click save.",
+            "roblox-vfx: every effect in asset_plan, built by its authoring route "
+            "(own meshes and textures, sim, fxpolish, the gates). Never ship harvested textures.",
+            "Do not bring Studio to the front or record the desktop: in-Play "
+            "screen_capture and data.",
             "roblox-sfx: every sound role, chosen by you from the Creator Store and measured in Studio.",
             "animation and vfx start as 'skip' in a new game.json. They must end 'done'.",
         ],
@@ -134,7 +152,8 @@ SECTIONS = {
         "pipeline": "9b integration, 10 assembly, 10b wiring, 11 playtest",
         "scope": [
             "Integration pass over every seam the asset plan named.",
-            "Assemble everything; verify_wired.py static AND live passes green.",
+            "Assemble everything: mesh templates and each VFX kit's buildTemplate run in EDIT mode, "
+            "then save; verify_wired.py static AND live passes green.",
             "Play it (two clients where the loop needs them), find defects, fix them yourself.",
             "HANDOVER.md pre-handover matrix filled, every row measured or UNTESTED.",
         ],
@@ -149,8 +168,11 @@ SECTIONS = {
         "budget_min": 15,
         "pipeline": "12 publish",
         "scope": [
-            "Publish to the universe and place you minted. Record the ids in game.json.publish.",
+            "Publish to the universe and place you created. Record the ids in game.json.publish.",
             "Confirm audio and animation work in a REAL server, not only in Studio.",
+            "Going public (real players), not just a prototype? roblox-liveops stages 0/1/3/5 "
+            "(+4 with a shop) and liveops.py check --release green, test place first; "
+            "after launch, roblox-game-health.",
         ],
         "ledger_stages": ["publish"],
         "stages_done": [],
@@ -167,7 +189,7 @@ RULES = [
     "is the only place you stop. Never start the next section's work, even with budget left.",
     "STAY INSIDE CLAUDE CODE AND ROBLOX STUDIO. Work through the skills, MCPs and CLIs. No "
     "browser-driving tools (browser pane, Chrome), no web-GUI generators. WebSearch and "
-    "WebFetch inside Claude Code are fine. Screen access is for Roblox Studio only.",
+    "WebFetch inside Claude Code are fine. Any screen access is for Roblox Studio only.",
     "NOTHING IN STUDIO BY THE USER'S HAND. Never ask the user to place, type, edit or configure "
     "anything in Studio, and never ask them to leave Claude Code or Studio. You may ask for: "
     "pressing Play or Stop, clicking Publish, approving a tool call, restarting a stuck MCP, "
@@ -179,16 +201,19 @@ RULES = [
     "offer options: decide, and say why.",
     "TIER 2 FIRST, fallback pre-authorised: take it without asking and log it as a fallback. "
     "30-minute stall rule: one problem eats 30 minutes, fall back, log it, keep moving.",
-    "EVERY SESSION: ask for Roblox Studio screen access first (a grant does not survive a "
-    "cleared session). 'Continue with the development of the <genre> game' means `section.py "
+    "EVERY SESSION: if you use screen access for Studio, ask for it first (a grant does not "
+    "survive a cleared session). 'Continue with the development of the <genre> game' means `section.py "
     "resume --game \"<genre>\"`: it finds the game and says which section is next.",
     "THE LEDGER IS INITIALISED ONCE, in section 1. Every later call passes the --dir and "
     "--run recorded in HANDOFF.md. Bracket each ledger stage with start/end.",
     "BEFORE CLOSING: save the place, write HANDOFF.md with `section.py handoff N`, replace every "
-    "placeholder, run `section.py close N`. Then stop and ask the user to approve. Approval is free. If "
+    "placeholder, run `section.py close N`. Then stop: FIRST write the user a full summary in the chat "
+    "(what was built, what was played or measured and the result, what was found and fixed, what "
+    "is unproven, where HANDOFF.md is), and only THEN ask for approval - never an approval "
+    "question without that summary above it. Approval is free. If "
     "the user asks for changes, make them, log an intervention if they named what was wrong, update "
-    "HANDOFF.md and close again. When the user approves (\"approved\", \"yes that's all good\"), run "
-    "`section.py approve N` and say it is safe to clear the chat. Do not start the next section.",
+    "HANDOFF.md and close again. When the user approves ('approved', 'looks good'), run `section.py "
+    "approve N` and say it is safe to clear the chat. Do not start the next section.",
 ]
 
 BASE_HEADINGS = [
@@ -371,7 +396,54 @@ def cmd_resume(a) -> int:
         return 0
     print()
     print_brief(nxt)
+    game = json.loads((root / "design" / "game.json").read_text(encoding="utf-8"))
+    extra = game_stages_for(game, nxt)
+    if extra:
+        print(f"\nTHIS GAME ADDS to section {nxt}: stage(s) {', '.join(extra)} - each must be 'done' "
+              f"with its artifact on disk before close. Specs: "
+              + ", ".join(game['stages'][e].get('spec', '?') for e in extra))
+    for heading, _ in carried_blocks(root, game, nxt):
+        print(f"CARRIED BLOCK: HANDOFF.md '## {heading}' must appear in this section's handoff unchanged "
+              f"(`handoff` pastes it in; `close` checks it).")
     return 0
+
+
+def game_stages_for(game: dict, n: int) -> list[str]:
+    """Stages a GAME adds to section n, beyond the fixed SECTIONS table.
+
+    Added 2026-10-16 (a story game). Nothing in the pipeline built cutscenes,
+    so that game's design added a `cutscene` stage with `"section": 4`. Without
+    this, `close 4` only knew about animation/vfx/sfx and would have closed with
+    the cutscenes unbuilt - the same "the gate cannot disagree" hole as `skip`.
+    """
+    return [name for name, cfg in (game.get("stages") or {}).items()
+            if isinstance(cfg, dict) and cfg.get("section") == n]
+
+
+def carried_blocks(root: Path, game: dict, n: int) -> list[tuple[str, str]]:
+    """(heading, canonical text) for every block section n's handoff must carry.
+
+    Added 2026-10-16 (a story game). Each HANDOFF.md replaces the last and a
+    cleared session reads only the newest, so an instruction written in section
+    1 for section 4 is lost unless sections 2 and 3 copy it forward unchanged.
+    The canonical text lives in a file (game.json `handoff_carry[].file`);
+    `handoff` pastes it in and `close` refuses a missing or edited copy.
+    """
+    out = []
+    for c in game.get("handoff_carry") or []:
+        if not isinstance(c, dict) or n > int(c.get("through_section", 0)):
+            continue
+        f = root / c["file"]
+        if not f.exists():
+            raise SystemExit(f"handoff_carry names {c['file']}, which does not exist")
+        out.append((c["heading"], f.read_text(encoding="utf-8").strip()))
+    return out
+
+
+def block_in(text: str, heading: str) -> str | None:
+    """The handoff's `## <heading>` block, heading line included, up to the next `## `."""
+    m = re.search(rf"^## {re.escape(heading)}\s*$.*?(?=^## |\Z)", text, re.M | re.S)
+    return m.group(0).strip() if m else None
 
 
 def cmd_handoff(a) -> int:
@@ -437,6 +509,12 @@ def cmd_handoff(a) -> int:
         "## Debts",
         "TODO: every fallback, stall and intervention this section, and whether it is healed.",
         "",
+    ]
+    game = json.loads((root / "design" / "game.json").read_text(encoding="utf-8"))
+    for heading, block in carried_blocks(root, game, n):
+        lines += [block, ""]
+        print(f"carried the {heading} block in unchanged (close refuses an edited copy)")
+    lines += [
         "## Ledger",
         "",
         "Initialised once in section 1. Never run `init` again.",
@@ -534,6 +612,14 @@ def cmd_close(a) -> int:
         todos = [ln.strip() for ln in text.splitlines() if "TODO:" in ln]
         for t in todos:
             problems.append(f"HANDOFF.md still has a TODO: {t[:90]}")
+        for heading, block in carried_blocks(root, game, n):
+            got = block_in(text, heading)
+            if got is None:
+                problems.append(f"HANDOFF.md is missing the carried '## {heading}' block "
+                                f"(game.json handoff_carry). Copy it in unchanged.")
+            elif got != block:
+                problems.append(f"HANDOFF.md's '## {heading}' block differs from its canonical "
+                                f"file. It is carried UNCHANGED; restore it from game.json handoff_carry.")
 
     # The ledger: exists, and this section's stages were bracketed.
     if not st.get("ledger"):
@@ -550,7 +636,7 @@ def cmd_close(a) -> int:
 
     # Stages this section owns: done, with their artifact on disk.
     stages = game.get("stages", {})
-    for name in s["stages_done"]:
+    for name in s["stages_done"] + [g for g in game_stages_for(game, n) if g not in s["stages_done"]]:
         cfg = stages.get(name)
         if not isinstance(cfg, dict):
             problems.append(f"game.json has no stage '{name}'")
@@ -561,7 +647,7 @@ def cmd_close(a) -> int:
         if cfg.get("status") != "done":
             problems.append(f"stage {name} is '{cfg.get('status')}', this section owns it and it must be 'done'")
         wanted = ARTIFACTS.get(name, [])
-        if wanted and not any((root / w).exists() for w in wanted):
+        if wanted and not artifact_paths(root, name):
             problems.append(f"stage {name} has none of its artifacts on disk ({', '.join(wanted)})")
 
     # Section-specific gates, by running the gate that already exists.
@@ -608,8 +694,14 @@ def cmd_close(a) -> int:
         rc, out = run([py, str(RUN_LOG), "counter", "--dir", str(ledger.parent), "--run", ledger.name])
         if rc == 0:
             print(out)
-    print("\nNow STOP. Tell the user the section is done, where HANDOFF.md is, and what is unproven, and ask")
-    print(f"for approval. When they approve, run `section.py approve {n}`.")
+    print("\nNow STOP. Before ANY approval question, write the user a full summary in the chat:")
+    print("  - what was built this section (systems, files, Studio changes)")
+    print("  - what was played or measured, and the result")
+    print("  - every defect found and how it was fixed")
+    print("  - what is unproven, and where HANDOFF.md is")
+    print("Only after that summary, ask for approval. An approval question with no summary above it")
+    print("is a known defect: the user cannot approve what they were never told.")
+    print(f"When they approve, run `section.py approve {n}`.")
     print("Do not begin the next section in this session.")
     return 0
 

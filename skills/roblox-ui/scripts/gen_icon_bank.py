@@ -34,7 +34,14 @@ def main() -> int:
            if not k.startswith("_")}
     if not ids:
         raise SystemExit(f"no ids in {args.map}; upload first")
-    rows = "\n".join(f'\t{n} = "rbxassetid://{a}",' for n, a in sorted(ids.items()))
+    import re as _re
+
+    def key(n):
+        # a name with a space (a regional form such as "Pear Burrowbloom") is not a
+        # Luau identifier: emit it as ["..."] so the bank still parses
+        return n if _re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", n) else '["' + n + '"]'
+
+    rows = "\n".join(f'\t{key(n)} = "rbxassetid://{a}",' for n, a in sorted(ids.items()))
     note = args.source_note or args.map
     body = f"""--!strict
 -- GENERATED FILE - DO NOT EDIT BY HAND.

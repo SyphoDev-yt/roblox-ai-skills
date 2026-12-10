@@ -323,6 +323,7 @@ def mat(name, col):
 
 
 COL = {"Torso": (0.16, 0.16, 0.18), "Head": (0.75, 0.62, 0.42)}
+COL.update({p: tuple(c) for p, c in rig.get("colors", {}).items()})   # optional, e.g. tell L/R limbs apart
 for p, o in OBJ.items():
     if o.name not in bpy.data.objects:
         continue

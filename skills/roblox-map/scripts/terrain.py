@@ -437,7 +437,9 @@ def paint(cfg, grid, h, pad, pads, path_mask, paths):
     under = h < low - 2.0
     m[under] = MAT["Sand"]
     m[under & (h < low - float(rules.get("sandDepth", 30.0)))] = MAT["Rock"]
-    m[sl >= cliff] = MAT["Rock"]
+    # cliffMaterial: Terrain material colours are GLOBAL, so a map sharing a place
+    # with another may need its cliffs in a different material than the default Rock (pale grey at night).
+    m[sl >= cliff] = MAT[rules.get("cliffMaterial", "Rock")]
     for i, p in enumerate(cfg.get("pads", [])):
         if p.get("material"):
             m[pad == i + 1] = MAT[p["material"]]

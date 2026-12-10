@@ -169,6 +169,7 @@ shingle course overhangs **that** by another stud. Two overhangs.
 | Shingle course | 1 stud past the roof |
 | Window sill height | referenced against a character, about bellybutton |
 | Useful increments | 1, 0.5, 0.25, 0.125 |
+| Real-world scale | 1 stud = 0.302 m: a default R15 character (5.458 studs) is an average 1.65 m adult |
 
 **Modular kits use a 7.5-stud grid.** Roblox's Modern City kit sets minimum mesh
 length 7.5 and every larger length divisible by 7.5, so pieces align without

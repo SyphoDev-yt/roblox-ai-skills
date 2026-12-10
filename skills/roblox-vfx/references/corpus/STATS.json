@@ -181,12 +181,7 @@
      1
     ]
    ],
-   "core_white": 0.67,
-   "ids": [
-    "ambient_pickup_cash_roblox",
-    "ambient_pickup_level_up_roblox",
-    "ambient_pickup_revive_lol"
-   ]
+   "core_white": 0.67
   },
   "cat:aura_transform": {
    "count": 4,
@@ -423,13 +418,7 @@
      2
     ]
    ],
-   "core_white": 0.25,
-   "ids": [
-    "aura_bankai_release_bleach",
-    "aura_mandala_shield_mcu",
-    "aura_super_saiyan_dbz",
-    "aura_transformation_roblox"
-   ]
+   "core_white": 0.25
   },
   "cat:beam": {
    "count": 9,
@@ -670,18 +659,7 @@
      3
     ]
    ],
-   "core_white": 0.78,
-   "ids": [
-    "beam_atomic_breath_godzilla_minus_one",
-    "beam_atomic_breath_godzilla_vs_kong",
-    "beam_excalibur_morgan_roblox",
-    "beam_final_flash_dbz",
-    "beam_final_spark_lux_wild_rift",
-    "beam_hollow_purple_jjk",
-    "beam_kamehameha_dbz",
-    "beam_kamehameha_rework_roblox",
-    "beam_special_beam_cannon_dbz"
-   ]
+   "core_white": 0.78
   },
   "cat:dash_teleport": {
    "count": 1,
@@ -817,10 +795,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "dash_teleport_flying_raijin_naruto"
-   ]
+   "core_white": 1.0
   },
   "cat:elemental": {
    "count": 7,
@@ -1065,16 +1040,7 @@
      1
     ]
    ],
-   "core_white": 0.57,
-   "ids": [
-    "elemental_chidori_naruto",
-    "elemental_fire_blast_hp_ootp",
-    "elemental_ice_glacier_mha",
-    "elemental_kirin_naruto",
-    "elemental_overloaded_genshin",
-    "elemental_thunder_dragon_roblox",
-    "elemental_water_dragon_naruto"
-   ]
+   "core_white": 0.57
   },
   "cat:explosion": {
    "count": 6,
@@ -1315,15 +1281,7 @@
      2
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "explosion_explosion_konosuba",
-    "explosion_ground_burst_houdini",
-    "explosion_hollow_purple_jjk",
-    "explosion_howitzer_impact_mha",
-    "explosion_stylised_roblox",
-    "explosion_trinity_oppenheimer"
-   ]
+   "core_white": 1.0
   },
   "cat:impact": {
    "count": 6,
@@ -1568,15 +1526,7 @@
      1
     ]
    ],
-   "core_white": 0.83,
-   "ids": [
-    "impact_black_flash_jjk",
-    "impact_detroit_smash_mha",
-    "impact_galaxy_impact_roblox",
-    "impact_ground_slam_malphite_lol",
-    "impact_haki_clash_onepiece",
-    "impact_serious_punch_opm"
-   ]
+   "core_white": 0.83
   },
   "cat:orb_charge": {
    "count": 3,
@@ -1807,12 +1757,7 @@
      1
     ]
    ],
-   "core_white": 0.67,
-   "ids": [
-    "orb_rasenshuriken_naruto",
-    "orb_sling_ring_portal_mcu",
-    "orb_spirit_bomb_dbz"
-   ]
+   "core_white": 0.67
   },
   "cat:projectile": {
    "count": 2,
@@ -2009,11 +1954,7 @@
      1
     ]
    ],
-   "core_white": 0.5,
-   "ids": [
-    "projectile_fire_fist_onepiece",
-    "projectile_spell_clash_hp_ootp"
-   ]
+   "core_white": 0.5
   },
   "cat:slash": {
    "count": 11,
@@ -2254,20 +2195,7 @@
      3
     ]
    ],
-   "core_white": 0.73,
-   "ids": [
-    "slash_asura_onepiece",
-    "slash_constant_flux_demonslayer",
-    "slash_darksaber_sparks_mandalorian",
-    "slash_dismantle_jjk",
-    "slash_divine_sword_roblox",
-    "slash_feixiao_ultimate_hsr",
-    "slash_getsuga_tensho_bleach",
-    "slash_kingofhell_onepiece",
-    "slash_lightning_combo_roblox",
-    "slash_thunderclap_flash_demonslayer",
-    "slash_wind_twistvfx_roblox"
-   ]
+   "core_white": 0.73
   },
   "cat:ultimate": {
    "count": 3,
@@ -2488,12 +2416,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "ultimate_infinite_void_roblox",
-    "ultimate_musou_shinsetsu_genshin",
-    "ultimate_unlimited_void_jjk"
-   ]
+   "core_white": 1.0
   },
   "cat_style:ambient_pickup|roblox": {
    "count": 2,
@@ -2655,11 +2578,7 @@
      2
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "ambient_pickup_cash_roblox",
-    "ambient_pickup_level_up_roblox"
-   ]
+   "core_white": 1.0
   },
   "cat_style:ambient_pickup|stylised_game": {
    "count": 1,
@@ -2774,10 +2693,7 @@
      1
     ]
    ],
-   "core_white": 0.0,
-   "ids": [
-    "ambient_pickup_revive_lol"
-   ]
+   "core_white": 0.0
   },
   "cat_style:aura_transform|anime_cel": {
    "count": 2,
@@ -2982,11 +2898,7 @@
      2
     ]
    ],
-   "core_white": 0.5,
-   "ids": [
-    "aura_bankai_release_bleach",
-    "aura_super_saiyan_dbz"
-   ]
+   "core_white": 0.5
   },
   "cat_style:aura_transform|realistic": {
    "count": 1,
@@ -3092,10 +3004,7 @@
      1
     ]
    ],
-   "core_white": 0.0,
-   "ids": [
-    "aura_mandala_shield_mcu"
-   ]
+   "core_white": 0.0
   },
   "cat_style:aura_transform|roblox": {
    "count": 1,
@@ -3244,10 +3153,7 @@
      1
     ]
    ],
-   "core_white": 0.0,
-   "ids": [
-    "aura_transformation_roblox"
-   ]
+   "core_white": 0.0
   },
   "cat_style:beam|anime_cel": {
    "count": 4,
@@ -3488,13 +3394,7 @@
      2
     ]
    ],
-   "core_white": 0.75,
-   "ids": [
-    "beam_final_flash_dbz",
-    "beam_hollow_purple_jjk",
-    "beam_kamehameha_dbz",
-    "beam_special_beam_cannon_dbz"
-   ]
+   "core_white": 0.75
   },
   "cat_style:beam|realistic": {
    "count": 2,
@@ -3699,11 +3599,7 @@
      2
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "beam_atomic_breath_godzilla_minus_one",
-    "beam_atomic_breath_godzilla_vs_kong"
-   ]
+   "core_white": 1.0
   },
   "cat_style:beam|roblox": {
    "count": 2,
@@ -3884,11 +3780,7 @@
      1
     ]
    ],
-   "core_white": 0.5,
-   "ids": [
-    "beam_excalibur_morgan_roblox",
-    "beam_kamehameha_rework_roblox"
-   ]
+   "core_white": 0.5
   },
   "cat_style:beam|stylised_game": {
    "count": 1,
@@ -4019,10 +3911,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "beam_final_spark_lux_wild_rift"
-   ]
+   "core_white": 1.0
   },
   "cat_style:dash_teleport|anime_cel": {
    "count": 1,
@@ -4158,10 +4047,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "dash_teleport_flying_raijin_naruto"
-   ]
+   "core_white": 1.0
   },
   "cat_style:elemental|anime_cel": {
    "count": 4,
@@ -4402,13 +4288,7 @@
      1
     ]
    ],
-   "core_white": 0.5,
-   "ids": [
-    "elemental_chidori_naruto",
-    "elemental_ice_glacier_mha",
-    "elemental_kirin_naruto",
-    "elemental_water_dragon_naruto"
-   ]
+   "core_white": 0.5
   },
   "cat_style:elemental|realistic": {
    "count": 1,
@@ -4546,10 +4426,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "elemental_fire_blast_hp_ootp"
-   ]
+   "core_white": 1.0
   },
   "cat_style:elemental|roblox": {
    "count": 1,
@@ -4714,10 +4591,7 @@
      1
     ]
    ],
-   "core_white": 0.0,
-   "ids": [
-    "elemental_thunder_dragon_roblox"
-   ]
+   "core_white": 0.0
   },
   "cat_style:elemental|stylised_game": {
    "count": 1,
@@ -4854,10 +4728,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "elemental_overloaded_genshin"
-   ]
+   "core_white": 1.0
   },
   "cat_style:explosion|anime_cel": {
    "count": 3,
@@ -5094,12 +4965,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "explosion_explosion_konosuba",
-    "explosion_hollow_purple_jjk",
-    "explosion_howitzer_impact_mha"
-   ]
+   "core_white": 1.0
   },
   "cat_style:explosion|realistic": {
    "count": 2,
@@ -5287,11 +5153,7 @@
      2
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "explosion_ground_burst_houdini",
-    "explosion_trinity_oppenheimer"
-   ]
+   "core_white": 1.0
   },
   "cat_style:explosion|roblox": {
    "count": 1,
@@ -5434,10 +5296,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "explosion_stylised_roblox"
-   ]
+   "core_white": 1.0
   },
   "cat_style:impact|anime_cel": {
    "count": 4,
@@ -5664,13 +5523,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "impact_black_flash_jjk",
-    "impact_detroit_smash_mha",
-    "impact_haki_clash_onepiece",
-    "impact_serious_punch_opm"
-   ]
+   "core_white": 1.0
   },
   "cat_style:impact|roblox": {
    "count": 1,
@@ -5830,10 +5683,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "impact_galaxy_impact_roblox"
-   ]
+   "core_white": 1.0
   },
   "cat_style:impact|stylised_game": {
    "count": 1,
@@ -5953,10 +5803,7 @@
      1
     ]
    ],
-   "core_white": 0.0,
-   "ids": [
-    "impact_ground_slam_malphite_lol"
-   ]
+   "core_white": 0.0
   },
   "cat_style:orb_charge|anime_cel": {
    "count": 2,
@@ -6158,11 +6005,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "orb_rasenshuriken_naruto",
-    "orb_spirit_bomb_dbz"
-   ]
+   "core_white": 1.0
   },
   "cat_style:orb_charge|realistic": {
    "count": 1,
@@ -6272,10 +6115,7 @@
      1
     ]
    ],
-   "core_white": 0.0,
-   "ids": [
-    "orb_sling_ring_portal_mcu"
-   ]
+   "core_white": 0.0
   },
   "cat_style:projectile|anime_cel": {
    "count": 1,
@@ -6435,10 +6275,7 @@
      1
     ]
    ],
-   "core_white": 0.0,
-   "ids": [
-    "projectile_fire_fist_onepiece"
-   ]
+   "core_white": 0.0
   },
   "cat_style:projectile|realistic": {
    "count": 1,
@@ -6552,10 +6389,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "projectile_spell_clash_hp_ootp"
-   ]
+   "core_white": 1.0
   },
   "cat_style:slash|anime_cel": {
    "count": 6,
@@ -6792,15 +6626,7 @@
      1
     ]
    ],
-   "core_white": 0.67,
-   "ids": [
-    "slash_asura_onepiece",
-    "slash_constant_flux_demonslayer",
-    "slash_dismantle_jjk",
-    "slash_getsuga_tensho_bleach",
-    "slash_kingofhell_onepiece",
-    "slash_thunderclap_flash_demonslayer"
-   ]
+   "core_white": 0.67
   },
   "cat_style:slash|realistic": {
    "count": 1,
@@ -6925,10 +6751,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "slash_darksaber_sparks_mandalorian"
-   ]
+   "core_white": 1.0
   },
   "cat_style:slash|roblox": {
    "count": 3,
@@ -7125,12 +6948,7 @@
      1
     ]
    ],
-   "core_white": 0.67,
-   "ids": [
-    "slash_divine_sword_roblox",
-    "slash_lightning_combo_roblox",
-    "slash_wind_twistvfx_roblox"
-   ]
+   "core_white": 0.67
   },
   "cat_style:slash|stylised_game": {
    "count": 1,
@@ -7293,10 +7111,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "slash_feixiao_ultimate_hsr"
-   ]
+   "core_white": 1.0
   },
   "cat_style:ultimate|anime_cel": {
    "count": 1,
@@ -7461,10 +7276,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "ultimate_unlimited_void_jjk"
-   ]
+   "core_white": 1.0
   },
   "cat_style:ultimate|roblox": {
    "count": 1,
@@ -7621,10 +7433,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "ultimate_infinite_void_roblox"
-   ]
+   "core_white": 1.0
   },
   "cat_style:ultimate|stylised_game": {
    "count": 1,
@@ -7781,10 +7590,7 @@
      1
     ]
    ],
-   "core_white": 1.0,
-   "ids": [
-    "ultimate_musou_shinsetsu_genshin"
-   ]
+   "core_white": 1.0
   },
   "style:anime_cel": {
    "count": 28,
@@ -8037,37 +7843,7 @@
      1
     ]
    ],
-   "core_white": 0.75,
-   "ids": [
-    "aura_bankai_release_bleach",
-    "aura_super_saiyan_dbz",
-    "beam_final_flash_dbz",
-    "beam_hollow_purple_jjk",
-    "beam_kamehameha_dbz",
-    "beam_special_beam_cannon_dbz",
-    "dash_teleport_flying_raijin_naruto",
-    "elemental_chidori_naruto",
-    "elemental_ice_glacier_mha",
-    "elemental_kirin_naruto",
-    "elemental_water_dragon_naruto",
-    "explosion_explosion_konosuba",
-    "explosion_hollow_purple_jjk",
-    "explosion_howitzer_impact_mha",
-    "impact_black_flash_jjk",
-    "impact_detroit_smash_mha",
-    "impact_haki_clash_onepiece",
-    "impact_serious_punch_opm",
-    "orb_rasenshuriken_naruto",
-    "orb_spirit_bomb_dbz",
-    "projectile_fire_fist_onepiece",
-    "slash_asura_onepiece",
-    "slash_constant_flux_demonslayer",
-    "slash_dismantle_jjk",
-    "slash_getsuga_tensho_bleach",
-    "slash_kingofhell_onepiece",
-    "slash_thunderclap_flash_demonslayer",
-    "ultimate_unlimited_void_jjk"
-   ]
+   "core_white": 0.75
   },
   "style:realistic": {
    "count": 9,
@@ -8316,18 +8092,7 @@
      1
     ]
    ],
-   "core_white": 0.78,
-   "ids": [
-    "aura_mandala_shield_mcu",
-    "beam_atomic_breath_godzilla_minus_one",
-    "beam_atomic_breath_godzilla_vs_kong",
-    "elemental_fire_blast_hp_ootp",
-    "explosion_ground_burst_houdini",
-    "explosion_trinity_oppenheimer",
-    "orb_sling_ring_portal_mcu",
-    "projectile_spell_clash_hp_ootp",
-    "slash_darksaber_sparks_mandalorian"
-   ]
+   "core_white": 0.78
   },
   "style:roblox": {
    "count": 12,
@@ -8576,21 +8341,7 @@
      1
     ]
    ],
-   "core_white": 0.67,
-   "ids": [
-    "ambient_pickup_cash_roblox",
-    "ambient_pickup_level_up_roblox",
-    "aura_transformation_roblox",
-    "beam_excalibur_morgan_roblox",
-    "beam_kamehameha_rework_roblox",
-    "elemental_thunder_dragon_roblox",
-    "explosion_stylised_roblox",
-    "impact_galaxy_impact_roblox",
-    "slash_divine_sword_roblox",
-    "slash_lightning_combo_roblox",
-    "slash_wind_twistvfx_roblox",
-    "ultimate_infinite_void_roblox"
-   ]
+   "core_white": 0.67
   },
   "style:stylised_game": {
    "count": 6,
@@ -8819,15 +8570,7 @@
      1
     ]
    ],
-   "core_white": 0.67,
-   "ids": [
-    "ambient_pickup_revive_lol",
-    "beam_final_spark_lux_wild_rift",
-    "elemental_overloaded_genshin",
-    "impact_ground_slam_malphite_lol",
-    "slash_feixiao_ultimate_hsr",
-    "ultimate_musou_shinsetsu_genshin"
-   ]
+   "core_white": 0.67
   }
  }
 }

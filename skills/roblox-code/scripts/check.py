@@ -5,6 +5,9 @@
     2. lune run test   does the pure logic still do what it claims?
     3. selene          lint
     4. stylua --check  format
+    +  ambiguous calls, part placement (no tool needed)
+    +  luau-lsp         types: fails on syntax / unknown global / bad require /
+                        deprecated API only; other type errors are advisory
 
 Order matters: gate 1 is the cheapest and catches the largest class of error
 (a syntax error anywhere, a bad $path, a file Rojo will not accept). There is no
@@ -56,6 +59,7 @@ def main() -> int:
     ap.add_argument("--fix", action="store_true", help="stylua rewrites instead of failing")
     ap.add_argument("--verbose", action="store_true", help="show output from passing gates too")
     ap.add_argument("--skip-lint", action="store_true", help="gates 1 and 2 only")
+    ap.add_argument("--skip-types", action="store_true", help="skip the luau-lsp type gate")
     a = ap.parse_args()
 
     root = Path(a.dir).expanduser().resolve()
@@ -89,6 +93,26 @@ def main() -> int:
         print(f"        {DIM}pure logic with no spec is untested logic{RESET}")
 
     if not a.skip_lint:
+        # 5th check, no tool needed: a line starting with "(" after a value is a CALL
+        # in Luau (check_ambiguous_calls.py; a live Travel bug, 2026-10-08)
+        amb = Path(__file__).with_name("check_ambiguous_calls.py")
+        if amb.exists():
+            code, out = run([sys.executable, str(amb), "src"], root)
+            results.append(report("ambiguous calls (Luau parse trap)", code, out, True))
+        # 6th check: Rojo silently drops a Position property (a whole map at the origin, 2026-10-31)
+        placed = Path(__file__).with_name("check_placement.py")
+        if placed.exists():
+            code, out = run([sys.executable, str(placed), "src"], root)
+            results.append(report("part placement (Rojo drops Position)", code, out, True))
+        # 7th gate: luau-lsp type check, calibrated to fail only on certain bugs
+        # (syntax, unknown global, bad require, deprecated API) - check_types.py
+        if not a.skip_types:
+            types = Path(__file__).with_name("check_types.py")
+            code, out = run([sys.executable, str(types), "--dir", str(root)], root)
+            ok = code == 0
+            print(out.rstrip())
+            results.append(ok)
+
         if shutil.which("selene"):
             code, out = run(["selene", "src"], root)
             results.append(report("selene          (lint)", code, out, a.verbose))

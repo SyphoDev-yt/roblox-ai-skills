@@ -124,6 +124,20 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     (out / "probe.lua").write_text(PROBE.replace("{spec}", luau_table(spec)), encoding="utf-8")
     (out / "report.lua").write_text(REPORT, encoding="utf-8")
+    # 2026-10-08 (a live game): the probe's hundreds of Sounds were left under
+    # SoundService.SFXProbe and saved into the place; one was later archived and
+    # every playtest logged "Failed to load sound ... archived". Run cleanup.lua
+    # after pick.py, before saving the place.
+    (out / "cleanup.lua").write_text(
+        "\n".join([
+            'local r = game:GetService("SoundService"):FindFirstChild("SFXProbe")',
+            "local n = r and #r:GetDescendants() or 0",
+            "if r then r:Destroy() end",
+            'return "removed SFXProbe (" .. n .. " instances)"',
+            "",
+        ]),
+        encoding="utf-8",
+    )
 
     n = sum(len(r["ids"]) for r in spec)
     print(f"{out/'probe.lua'}   creates {n} sounds across {len(spec)} roles")

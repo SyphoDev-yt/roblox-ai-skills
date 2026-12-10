@@ -17,6 +17,10 @@ fails a gate loses to a low-scoring one that passes, always. Rejections are
 kept with their reason: on this project the record of what was rejected and why
 is part of the deliverable.
 
+A role keeps up to `takes` passing candidates (default 3 for one-shots, 1 for
+music and loops), best score first, so Sfx.play can rotate them with no
+immediate repeat. Fewer passing than wanted is reported, not fatal.
+
     pick.py work/candidates.json work/report.txt --out work/manifest.json
 """
 
@@ -45,6 +49,11 @@ def parse_report(text: str) -> dict[tuple[str, int], dict]:
 
 
 def main() -> int:
+    import sys
+    # Asset names carry CJK and emoji; a cp1252 console crashed the summary
+    # AFTER the manifest was written (2026-10-08), hiding the unfilled list.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("candidates")
     ap.add_argument("report", help="report.lua output saved to a file")
@@ -60,12 +69,24 @@ def main() -> int:
         )
 
     manifest = {"name": data.get("name", "sfx"), "sounds": [], "unfilled": [], "rejected": []}
+    if "mix" in data:
+        manifest["mix"] = data["mix"]
 
     for role in data["roles"]:
         name = role["role"]
         lo, hi = role["min_len"], role["max_len"]
-        winner = None
+        # How many verified takes this role wants. One-shots default to 3 so
+        # Sfx.play can rotate (an identical repeat reads as cheap); music and
+        # loops default to 1. An explicit `takes` in the spec always wins.
+        want = int(role.get("takes", 1 if (role.get("looped") or role.get("kind") == "Music") else 3))
+        winners: list[dict] = []
+        seen: set[int] = set()
         for cand in sorted(role["candidates"], key=lambda c: -c["score"]):
+            if len(winners) >= want:
+                break
+            if cand["id"] in seen:
+                continue
+            seen.add(cand["id"])
             m = measured.get((name, cand["id"]))
             if m is None:
                 reason = "never probed"
@@ -92,18 +113,20 @@ def main() -> int:
                         winner["listing_was_wrong"] = (
                             f"listing said {listed}s, Studio measured {m['length']:.3f}s"
                         )
-                break
+                winners.append(winner)
+                continue
             manifest["rejected"].append(
                 {"role": name, "id": cand["id"], "name": cand["name"], "reason": reason}
             )
 
-        if winner is None:
+        if not winners:
             manifest["unfilled"].append(
                 {"role": name, "query": role["query"],
                  "hint": "widen the band, retry the query, or search a synonym"}
             )
             continue
 
+        winner = winners[0]
         manifest["sounds"].append(
             {
                 "role": name,
@@ -113,6 +136,15 @@ def main() -> int:
                 "length": winner["length"],
                 "volume": role["volume"],
                 "looped": role["looped"],
+                "pitch": role.get("pitch", 1.0),
+                **{k: role[k] for k in ("group", "ducks", "vary") if k in role},
+                "takes_wanted": want,
+                # Every verified take, best score first. takes[0] is the id/length above.
+                "takes": [
+                    {"id": w["id"], "name": w["name"], "creator": w["creator"], "length": w["length"],
+                     **({"listing_was_wrong": w["listing_was_wrong"]} if "listing_was_wrong" in w else {})}
+                    for w in winners
+                ],
                 "kind": winner["audioType"],
                 "source": "Roblox Creator Store, free, inserted by id. No upload.",
                 **({"listing_was_wrong": winner["listing_was_wrong"]} if "listing_was_wrong" in winner else {}),
@@ -127,6 +159,9 @@ def main() -> int:
     for s in manifest["sounds"]:
         flag = "  <- listing lied" if "listing_was_wrong" in s else ""
         print(f"  {s['role']:<22} {s['id']:>16}  {s['length']:>6.3f}s  {s['name'][:40]}{flag}")
+        if len(s["takes"]) < s["takes_wanted"]:
+            print(f"  {'':<22} only {len(s['takes'])}/{s['takes_wanted']} takes passed the gates: "
+                  f"it will repeat. Raise --per-role or widen the query, then re-probe.")
     for u in manifest["unfilled"]:
         print(f"  UNFILLED {u['role']:<14} {u['hint']}")
     if manifest["unfilled"]:
