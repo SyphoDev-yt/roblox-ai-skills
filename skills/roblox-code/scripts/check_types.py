@@ -75,7 +75,10 @@ def ensure_defs(force: bool) -> Path | None:
     if force or stale:
         try:
             tmp = DEFS.with_suffix(".tmp")
-            urllib.request.urlretrieve(DEFS_URL, tmp)
+            # The host answers 403 to urllib's default User-Agent, so name this tool instead.
+            req = urllib.request.Request(DEFS_URL, headers={"User-Agent": "roblox-code-check-types"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                tmp.write_bytes(resp.read())
             if tmp.stat().st_size < 100_000:
                 raise ValueError("definitions file looks truncated")
             tmp.replace(DEFS)

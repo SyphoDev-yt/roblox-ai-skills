@@ -207,6 +207,19 @@ if PROPS:
     if prop_bone is None:
         die(f"no pose bone carries all of {list(PROPS)} - check names with calibrate_rig.py")
 
+# THE GRIP NEEDS THE ATTACH PART'S REST BOX (traps.md 38). Read it here, before a single key
+# is inserted, while the rig's own Action still evaluates to the rest pose. Read after
+# baking, it came from a posed frame and gave a wrong grip for any raised arm.
+REST_ATTACH_CENTRE = None
+if spec.get("prop"):
+    _part = bpy.data.objects.get(spec["prop"].get("attach", "RightHand"))
+    if _part is not None and _part.type == "MESH":
+        bpy.context.view_layer.update()
+        _eval = _part.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        _pts = [_eval.matrix_world @ v.co for v in _eval.to_mesh().vertices]
+        REST_ATTACH_CENTRE = Vector([(min(p[i] for p in _pts) + max(p[i] for p in _pts)) / 2 for i in range(3)])
+        _eval.to_mesh_clear()
+
 if not (arm.animation_data and arm.animation_data.action):
     die("rig has no action to key into")
 act = arm.animation_data.action
@@ -771,7 +784,10 @@ if PROP:
     B = A.transposed()                                # roblox vec -> blender vec
 
     hand_obj = bpy.data.objects.get(attach)
-    if hand_obj is not None and hand_obj.type == "MESH":
+    if REST_ATTACH_CENTRE is not None:
+        C_rest = REST_ATTACH_CENTRE.copy()
+        centre_src = f"{attach} mesh REST bounding box (read before keying)"
+    elif hand_obj is not None and hand_obj.type == "MESH":
         bb = [hand_obj.matrix_world @ Vector(c) for c in hand_obj.bound_box]
         C_rest = Vector((sum(p.x for p in bb) / 8, sum(p.y for p in bb) / 8,
                          sum(p.z for p in bb) / 8))

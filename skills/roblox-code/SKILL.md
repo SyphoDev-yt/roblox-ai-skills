@@ -117,14 +117,12 @@ A scaffold that cannot clear its own gates hides the first real failure behind
 noise, so step 0 of every build order is "the gates are green with nothing in
 the game yet".
 
-Rojo 7.4.1 fails against the current Studio plugin on Content values
-("unexpected Content value rbxassetid://..."); pin `rojo-rbx/rojo@7.6.1` in
-`aftman.toml` until the scaffold's pin is raised.
-
-What the scaffold gives you: pinned toolchain (rojo 7.4.1, wally 0.3.2, selene
-0.28.0, stylua 0.20.0, lune 0.8.9, luau-lsp 1.70.1), Knit + Promise + Signal + Trove, the boot
+What the scaffold gives you: pinned toolchain (rojo 7.8.0, wally 0.3.2, selene
+0.33.0, stylua 2.7.0, lune 0.11.2, luau-lsp 1.71.0), Knit + Promise + Signal + Trove, the boot
 pair, `Net.luau`, `GameConfig`, one worked Core module with its spec, the
-headless runner, and a build stamp in both boot scripts.
+headless runner, and a build stamp in both boot scripts. In an older project, raise a Rojo
+7.4.1 pin: it fails against the current Studio plugin on Content values ("unexpected Content
+value rbxassetid://...").
 
 ---
 

@@ -126,7 +126,10 @@ local function inspect(d)
             local ok, v = pcall(function() return d[prop] end)
             -- A button that draws itself with child frames is a hit area: an empty Image is the design.
             local hitArea = class == "ImageButton" and d:FindFirstChildWhichIsA("GuiObject") ~= nil
-            if ok and not hitArea and (v == nil or tostring(v) == "") then
+            -- A SpecialMesh of a primitive MeshType (Sphere, Brick, Cylinder...) has no MeshId by
+            -- design: only FileMesh needs one.
+            local primitive = class == "SpecialMesh" and d.MeshType ~= Enum.MeshType.FileMesh
+            if ok and not hitArea and not primitive and (v == nil or tostring(v) == "") then
                 -- An empty content property is not automatically a defect. Some
                 -- ids CANNOT ride in the instance file - Rojo 7.4.1 cannot sync
                 -- an Image to current Studio at all - so they are carried as a
@@ -235,12 +238,23 @@ def walk_json(node, path=""):
         yield from walk_json(child, here)
 
 
+def bank_names(root: Path) -> set[str]:
+    """Every icon name with an uploaded id in a UiIcons.luau bank under src/."""
+    names: set[str] = set()
+    for bank in root.glob("src/**/UiIcons.luau"):
+        names |= set(re.findall(r'\[?"?([A-Za-z0-9_]+)"?\]?\s*=\s*"rbxassetid://\d+"',
+                                bank.read_text(encoding="utf-8")))
+    return names
+
+
 def static_pass(root: Path) -> list[str]:
     problems: list[str] = []
-    models = sorted(root.glob("assets/**/*.model.json"))
+    # Pages can live in the Rojo tree (src/StarterGui) instead of assets/, so look in both.
+    models = sorted(set(root.glob("assets/**/*.model.json")) | set(root.glob("src/**/*.model.json")))
+    banked = bank_names(root)
     if not models:
         problems.append(
-            "no .model.json anywhere under assets/. If a stage emits instance "
+            "no .model.json anywhere under assets/ or src/. If a stage emits instance "
             "files this check could not find them, which is a failure, not a pass."
         )
         return problems
@@ -257,6 +271,14 @@ def static_pass(root: Path) -> list[str]:
             if spec:
                 prop, human = spec
                 val = props.get(prop)
+                if val is None or str(val).strip() == "":
+                    # The client fills Image from the icon bank by the IconName attribute, so the
+                    # label is wired when the bank holds that name. A name it lacks still fails.
+                    if attrs.get("IconName") and str(attrs["IconName"]) in banked:
+                        continue
+                    # A button drawn entirely by its children declares ImageTransparency = 1.
+                    if cls.endswith("Button") and props.get("ImageTransparency") == 1:
+                        continue
                 if val is None or str(val).strip() == "":
                     problems.append(
                         f"{rel}: {where} is a {cls} with no {prop} - the {human} "
