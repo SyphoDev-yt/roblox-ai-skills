@@ -47,24 +47,19 @@ the stage boundaries and briefs can be retuned.
 
 ## The rule that decides the architecture
 
-**Fan out the asset block by default. The spine stays on one thread.**
+**Fan out the sizeable stages of the asset block. The spine stays on one thread.**
 
-An earlier rule said "solo is the default, fan-out has to be earned by a
-measurement". That rule was measured against wall-clock, which turned out to be
-the wrong meter. A solo run of the whole pipeline fit its clock and still cost far
-more than it needed to, for two reasons: every tool call re-sends the whole
-conversation, so cost grows closer to quadratic than linear over a long window
-(images are the worst case, and in a worker they stay in the worker); and
-per-agent model tiers only apply inside a subagent. `create-roblox-game` SKILL.md,
-*Running it*, has the full account. `--mode solo` still exists for a run that
-deliberately avoids workers.
+Fan-out saves tokens, not time: every tool call re-sends the whole conversation, so cost
+grows closer to quadratic than linear over a long window, and images are the worst case. In
+a worker they stay in the worker. A worker also pays for its own start-up reading, because
+it loads its whole stage skill before it does any work (`roblox-vfx` alone is about 110 KB).
+So give a stage a worker when it has enough assets to repay that, and do a stage of one or
+two assets on this thread. `create-roblox-game` SKILL.md, *Running it*, has the full
+account. `--mode solo` exists for a run that deliberately avoids workers.
 
-The original reasoning still limits WHAT fans out, so it is kept below. The best
-controlled evidence on multi-agent systems (Nature Machine Intelligence 2026, 260
-configurations with compute held constant) found that single-agent baseline
-performance is the strongest predictor of whether coordination helps, and that
-past a capability threshold extra agents make things *worse*. Anthropic's own
-multi-agent win is explained almost entirely by token spend, not by coordination.
+What may fan out is limited: single-agent baseline performance is the strongest predictor of
+whether coordination helps, and past a capability threshold extra agents make things *worse*
+(Nature Machine Intelligence 2026, 260 configurations with compute held constant).
 
 Two consequences:
 
@@ -112,7 +107,8 @@ bar, a dashboard), so a live count stays honest without anyone maintaining it by
 hand.
 
 Approval stops between sections are optional. A build can run every stage end to
-end on the go-ahead, asking only about real blockers, or stop after each section
+end on the go-ahead, asking only about real blockers and the storyboard approvals that
+VFX and cutscenes need, or stop after each section
 for people who want to check the work first. The ledger, the stall rule and the
 debts gate apply to both.
 
@@ -164,9 +160,10 @@ Two mechanical rules make the cap real, in this mode and in Mode B alike:
   It gates by default; `--list` prints without gating and is for reading
   mid-run, not for finishing one.
 
-- **Fallbacks are pre-authorised.** Attempt Tier 2 first on animation and SFX,
-  then fall back to Tier 1 without asking. An agent stopping to ask permission to
-  fall back is an intervention caused by an incomplete brief, which is a
+- **Fallbacks are pre-authorised.** On animation, attempt Tier 2 first, then fall back to
+  Tier 1 without asking. Sound has one route, the Creator Store by asset id
+  (`roblox-sfx`), unless the user asks for sounds made for the game. An agent stopping to
+  ask permission to fall back is an intervention caused by an incomplete brief, which is a
   self-inflicted tick on the counter.
 
 At the end, run `run_log.py decide`. In a solo run it reports the same numbers
@@ -250,8 +247,9 @@ to ship it to the parent, which re-imports the cost the split was buying. Sound
 stays cheap because nothing in this pipeline can hear; market research stays
 cheaper because it gathers and cites.
 
-Each is read-only with respect to Studio by construction. `maxTurns` on each one
-enforces the 30-minute stall rule mechanically rather than by watching a timer.
+Each is read-only with respect to Studio by construction. `maxTurns` caps the number of
+turns, not minutes: one Blender render can take many minutes inside a single turn, so the
+wall-clock stop goes in the brief (*Briefing a worker*).
 
 ## Briefing a worker
 

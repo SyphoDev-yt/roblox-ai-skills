@@ -1,6 +1,6 @@
 ---
 name: roblox-3d-model
-description: "Generate game-ready 3D models for Roblox from text prompts, headlessly and end to end, one asset or a whole batch - EVERY MODEL IS BUILT IN HEADLESS BLENDER BY DEFAULT: creatures and animals from measured volumes against a reference picture (references/creature-route.md), props, weapons, buildings, vehicles and furniture code-built in bpy from their real components, plants and foliage code-built in bpy, all coloured by the procedural painter. An optional generative route (text to a VERIFIED 2D concept image, image to a high-poly mesh with Hi3DGen on a HuggingFace Space, then Blender weld + decimate + UV + normal bake) and Kiln are there if you want them (Kaggle is OFF, see the notice at the top). GEOMETRY AND COLOUR BOTH WORK as of 2026-08-26 - colour is PAINTED procedurally into the UV atlas from a small JSON spec of stamps (paint_texture.py), which is exact and has no camera to align; the older concept-projection route still exists but smears and is only for assets that need the concept's actual markings. Hard-surface props go through Kiln (code-authored GLB). Assets go into Studio either with NO UPLOAD via AssetService EditableMesh/EditableImage (session-local, no credentials) or PERMANENTLY via a free Open Cloud upload as Model + Image (never Decal). batch.py chains the whole set: concepts, sheet, meshes, orient, paint, publish, studio - proven end to end. Use this whenever the user wants a Roblox mesh, prop, weapon, animal, creature, crate, vehicle or any MeshPart generated rather than modelled by hand, wants a set of models made, wants an image turned into a Roblox model, wants a playable custom character, asks about mesh triangle budgets, decimation, UV unwrapping or normal baking, or hits an asset upload that fails looking like a permissions error. Also trigger when a generated mesh is too heavy for Roblox, has no UVs, looks smooth and detail-less after being reduced, or when GPU quota is the thing blocking a batch of 3D generations."
+description: "Make game-ready 3D models for Roblox headlessly, one asset or a whole set: built in headless Blender by default (creatures, hard-surface props, weapons, vehicles, buildings, plants), coloured by a procedural painter, then placed in Studio or uploaded as Model + Image. Use whenever the user wants a Roblox mesh, prop, weapon, animal, creature, vehicle or playable custom character made, an image turned into a model, or has trouble with a MeshPart: triangle budget, decimation, UVs, normal baking, a grey or untextured mesh, or an upload that fails like a permissions error. Optional routes: image-to-3D (Hi3DGen) and Kiln."
 ---
 
 # Roblox 3D models, headless
@@ -17,10 +17,9 @@ description: "Generate game-ready 3D models for Roblox from text prompts, headle
 > with this message instead of running. Do not route around that, and never make
 > a second Kaggle account: the Terms ban that outright.
 >
-> Until a checked replacement is wired in: hard-surface props go through Kiln
-> (`references/kiln-route.md`, runs locally, no GPU). Organic meshes come one at
-> a time from the Hugging Face Space (`scripts/image_to_3d.py`). Read Hugging
-> Face's terms for your use before relying on it: they have not been checked for
+> Build models in headless Blender (the shape-class table below). Meshes from the optional
+> generative route come one at a time from the Hugging Face Space (`scripts/image_to_3d.py`).
+> Read Hugging Face's terms for your use before relying on it: they have not been checked for
 > this. With a 16GB NVIDIA GPU you could run Hi3DGen yourself, but this skill
 > does not ship a script for that yet.
 >
@@ -30,7 +29,9 @@ description: "Generate game-ready 3D models for Roblox from text prompts, headle
 > model licence, the quota and the platform's rules are three separate answers: the
 > Kaggle ban came after only the first two were checked.
 
-Text prompt in, a game-ready MeshPart in Studio out. Six stages, one gate.
+Text prompt in, a game-ready MeshPart in Studio out. **Pick the route first**: the shape-class
+table below sends every model to a headless Blender build by default. The generative pipeline
+is optional. It has six stages and one gate:
 
 ```
 prompt -> 2D concept image -> [VERIFY] -> Hi3DGen (600k faces) -> Blender (decimate, UV, bake) -> Open Cloud upload -> Studio wire
@@ -38,9 +39,6 @@ prompt -> 2D concept image -> [VERIFY] -> Hi3DGen (600k faces) -> Blender (decim
 
 The pipeline is your own toolchain, not Roblox's `generate_mesh`. Cube 3D is the
 Tier 1 fallback if a stage fails on the day, nothing more.
-
-**Read the shape-class fork below before starting.** This pipeline is the wrong
-tool for hard-surface props and the cost of finding that out at stage 4 is real.
 
 ## STATUS: geometry works, texturing works as of 2026-08-26
 
@@ -57,89 +55,11 @@ on 2026-08-26** against the same two assets. Read this before trusting any stage
 | 5 upload | **works**, run end to end 2026-08-26. Free: Open Cloud key costs nothing and Model/Image uploads cost no Robux. Needed only for a PERMANENT asset; stage 6 iterates with no upload at all |
 | 6 Studio wiring | **works**, verified 2026-08-26 in Studio 0.735.639: 5,998 tris + a 1024 texture rebuilt in 0.05s with zero credentials. See below |
 
-### Stage 4b was broken, and how it was fixed
+### Projection is the optional colour route
 
-The first version ran, reported healthy numbers, and produced a map that was
-**visually wrong**: a cow with its face smeared across its flank, a pig dark grey
-over most of its body. Its own report said `looks_projected: true`, colour
-variation 2.95, alignment IoU 0.62, `alignment_trustworthy: true`.
-
-**Those statistics measured that SOMETHING was projected, not that it landed in
-the right place.** That is the lesson worth carrying; the four defects behind it
-are worth carrying too, because three of them are shaped like bugs you will write
-again.
-
-| # | Defect | How it showed up |
-|---|---|---|
-| 1 | the subject mask covered **90.4%** of the concept and its bbox was the whole frame | a concept has a **vignette**, so a corner-sampled background colour with a global threshold reads the lighter centre as subject. Every silhouette score was then the mesh compared to **a filled square**, which is why all eight views tied within 0.02 |
-| 2 | nothing ever checked the mask | the failure was silent and confident |
-| 3 | the projector was framed on the **mesh** (`radius * 2.2`) and not on the concept | about 0.10 frame off in x, hanging 0.055 below the pig, so **31% of the pig's front-facing surface sampled background**. That is the grey |
-| 4 | one camera cannot texture an animal | a surface edge-on to the projector gets a colour stretched along the view axis. All eight single-camera trials put a snout across the flank |
-
-**Defect 3 is the one to remember.** The old code already knew framing was the
-problem: `_normalise()` crops both silhouettes to their bounding boxes before
-comparing, with a docstring explaining exactly why. **The fix had been applied to
-the measurement and never to the thing being measured.**
-
-The fixes, in `scripts/texture_bake.py`:
-
-- **border flood fill with a local tolerance** for the mask, so it follows a
-  gradient instead of fighting it. Pig: fill 0.275, correct bbox
-- **`check_mask()`**, which refuses a mask over 60% or under 3%, or one whose
-  bbox spans the frame. Six lines, and it converts a silent wrong answer into a
-  loud failure
-- **`fit_projector()`**, which moves and zooms the camera in a measured loop
-  until the mesh silhouette bbox sits on the concept subject bbox. Measured in a
-  loop rather than solved in one step, because the sign conventions for an ortho
-  shift are easy to get backwards and a wrong sign is invisible in the output
-- **a second projector**, camera A spun 180 degrees about the object's vertical
-  axis, sampling the concept **mirrored in u**, blended by which way each surface
-  faces. On a bilaterally symmetric animal that is the correct far side for free.
-  **The mirror is load-bearing**: without it the second projector paints the face
-  onto the rump. Camera B is **derived** from camera A rather than fitted
-  separately, because two independent fits both scored 0.992 and still disagreed
-  about which end was the head
-- **a confidence fade**: where `|normal . view axis|` is near zero neither
-  projector knows anything, so the shader falls back to the subject's median
-  colour instead of painting a stretched sample
-- **view selection scored AFTER fitting.** Unfitted silhouette IoU is dominated
-  by framing: the pig spread only 0.066 across all eight candidates. Fitting
-  first takes the cow's spread from 0.11 to 0.25
-
-**Measured after the rebuild:**
-
-| | pig | cow |
-|---|---|---|
-| subject mask fill (was 0.904) | 0.275 | 0.235 |
-| projector bbox IoU | 0.988 | 0.810 |
-| surface landing on the subject (was 69%) | 81% | 76% |
-
-**What still cannot be done here.** A silhouette cannot tell a mirror pair apart:
-the pig's top two candidates scored 0.7523 and 0.7515, and `+X` and `-X` produce
-byte-identical bounding boxes. Do not try to solve that statistically. The run
-sets `ambiguous_view` and prints the command to render the pair; **look at it.**
-That is this stage's version of the 2D gate, applied to the one decision no
-number in it can make.
-
-```bash
-"$BLENDER" --background \
-  --python scripts/pair_sheet.py -- --mesh work/out/low.glb \
-  --color work/out/color.png --concept work/concept.png --view=-X+Y --out pair.png
-```
-
-The report no longer carries a boolean claiming the texture is good. It carries
-`pct_landing_on_subject`, which measures whether the colour landed in the right
-place, and `requires_visual_check: true`, which is always true.
-
-**Thresholds are provisional.** They rest on two assets and **no measured
-failure**: pig 0.988 and cow 0.810 both look right, so the hard fail sits at 0.70
-with a warning band above it. Do not tighten either number without a measured bad
-case, and never tighten one to make a run go green.
-
-**Still baked in, and not fixed:** the concept's specular highlights. The maps
-carry the concept's shine, which is wrong for a `SurfaceAppearance ColorMap` and
-reads as a light streak along the back. Acceptable at Roblox scale, worth fixing
-if these ever get used close up.
+`texture_bake.py` projects the concept onto the mesh. It is kept for assets that need the
+concept's actual markings. Before using it, read `references/projection.md`: how it failed,
+the fixes, the provisional thresholds, and the mirror-pair render you must look at yourself.
 
 ### Measured, on real assets
 
@@ -155,7 +75,7 @@ if these ever get used close up.
 
 **~102 GPU-seconds per asset** was measured on Kaggle, which is now OFF. On the
 Space's free 300 GPU-seconds a day that is one or two assets a day, so a set of
-sixteen organics no longer fits a build day: route it (Kiln, T0+) instead.
+sixteen organics does not fit a build day: use the Blender routes below instead.
 
 A third asset (**sheep**) failed with **CUDA out of memory** in the same run: VRAM
 is not released between assets in the loop. Unfixed.
@@ -331,17 +251,14 @@ seconds. Do not proceed on a "close enough".
 ### 3. Image to 3D on Hi3DGen
 
 Hosted, not local: Hi3DGen needs a 16GB NVIDIA GPU, and without one (for example a card with
-less VRAM, or no CUDA) local generation is impossible rather than merely slow. Kaggle is
-OFF (see the notice at the top), so that leaves the Space:
-
-**Kaggle: OFF. Do not use it.** See the notice at the top. `kaggle_run.py` now
-stops with that message instead of running.
+less VRAM, or no CUDA) local generation is impossible rather than merely slow. That leaves
+the Space:
 
 **The HuggingFace Space (the only stage-3 route now).** `python scripts/image_to_3d.py --image
 work/concept.png --out work/high.glb`, one asset per call; for a batch, write
 `<outdir>/<asset>/high.glb`. Free ZeroGPU is **300 GPU-seconds per
 day** against a generation of minutes, which is one or two meshes. Fine for a
-few hero assets, not for a set of sixteen (use Kiln or T0+ for the rest).
+few hero assets, not for a set of sixteen (build the rest in Blender).
 
 Expect a GLB of roughly 600k faces and tens of MB. It also saves the
 normal-bridge image the model produced internally, which is the best diagnostic
@@ -456,7 +373,7 @@ than it did, but **it still smears** and the failure is structural, not a bug:
 
 Use it when the asset needs the concept's actual markings and a flat palette
 would lose them - a specific cow's patches, a decal, a logo. For anything
-stylised, paint.
+stylised, paint. Read `references/projection.md` before using this route.
 
 For an AI texture on a mesh already in Studio, the `roblox-texture-gen` skill
 (Studio MCP `generate_texture`) is the other option.
@@ -774,15 +691,11 @@ optional routes.
 
 Decide which tier you will drop to before you start a long batch. Deciding mid-run wastes the run.
 
-**Kaggle is OFF (2026-10-19, see the notice at the top).** Do not repin or rerun
-the Kaggle kernel; `kaggle_run.py` stops on purpose.
-
 **After publishing, install the templates:** `scripts/install_templates.py`
 emits one Luau that `GetObjects`-loads each Model in EDIT mode, sets TextureID,
 parks the MeshParts under a ReplicatedStorage folder and returns each inner meshId.
-Manifest keys: `install_templates.py` reads `modelId` + `textureImageId` (or
-`textureId`); `mesh_bank.py` reads `model_id` + `image_id` (+ `mesh_id`). Both
-now accept either spelling (2026-11-09).
+Manifest keys: `install_templates.py` and `mesh_bank.py` both accept camelCase (`modelId`,
+`textureImageId`) and snake_case (`model_id`, `image_id`).
 `scripts/portrait_render.py` renders the UI portrait of the finished mesh.
 
 ## More tools

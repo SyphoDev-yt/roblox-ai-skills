@@ -93,8 +93,8 @@ python ~/.claude/skills/roblox-code/scripts/check.py
 ```
 
 **Done when** every `check.py` gate is green **on the scaffold, before game
-logic**, and green again after each system lands. There are six now: rojo build,
-lune tests, ambiguous calls, part placement, selene, stylua.
+logic**, and green again after each system lands. There are seven: rojo build,
+lune tests, ambiguous calls, part placement, luau-lsp types, selene, stylua.
 
 **Traps:** Core modules take plain `(x, y, z)` scalars. `Vector3` and `CFrame` are
 not Lune globals, so a Core module using them cannot be tested at all. Rojo
@@ -115,10 +115,7 @@ Reads `design/map.json`. Pass it as a PATH (`<game>/design/map.json`): a bare
 
 ```bash
 python scripts/blockout.py         --map <game>/design/map.json --out <game>/src/workspace/Map --manifest <game>/work/map/blockout_manifest.json   # plot ring / trail
-python scripts/blockout_groves.py  --map ... --out <game>/src/workspace/Map.rbxmx --manifest <game>/work/map/blockout_manifest.json   # hub + gated quadrants
-python scripts/blockout_line.py    --map ... --out ... --manifest ...   # zones in a line
-python scripts/blockout_road.py    --map ... --out ... --manifest ...   # a route
-python scripts/blockout_islands.py --map ... --out ... --manifest ...   # plaza + ring of player islands
+python scripts/blockout_islands.py --map ... --out <game>/src/workspace/Map.rbxmx --manifest <game>/work/map/blockout_manifest.json   # plaza + ring of player islands
 ```
 
 Keep the blockout `.rbxmx` as `work/map/blockout_reference.rbxmx` and its
@@ -129,13 +126,12 @@ Then the route for the map's shape:
 
 | map | route |
 |---|---|
-| terrain / islands | `python scripts/build_map.py <game>/design/map.json --serve` (see `--help` for the asset and upload flags), then the Studio steps it prints (terrain, ocean, dressing, settle, `verify_grounding` must PASS, tide, spawn probe) |
+| terrain (land, natural islands) | `python scripts/build_map.py <game>/design/map.json --serve` (see `--help` for the asset flags), then the Studio steps it prints (terrain, ocean, dressing, settle, `verify_grounding` must PASS, tide, spawn probe) |
 | arena / greybox | `plan.py <spec> --prove -o plan.png` (look at it), `emit.py <spec> --rbxmx <game>/work/map/map.rbxmx` |
 
 ```bash
 python scripts/prove.py <prover-format spec> --json <game>/work/map/report.json   # every route ends here
 # prove.py needs a prover-format spec: a design/map.json with a prose profile/theme fails to load.
-# Line and route maps: run from <game> on the work/map/spec.json that dress_line.py / dress_road.py write.
 python scripts/check_contract.py --reference <game>/work/map/blockout_reference.rbxmx \
     --candidate <game>/src/workspace/Map.rbxmx --map <game>/design/map.json \
     --manifest <game>/work/map/blockout_manifest.json
@@ -174,8 +170,9 @@ CLASS first (roblox-3d-model "First decide the shape class"):
 | object | route |
 |---|---|
 | a prop the game already has | place that model. No generation |
-| organic: animals, creatures, plants, cloth | the batch below. Stage 3 is the Hugging Face Space, ONE OR TWO meshes a day on the free quota, so plan for it |
-| hard surface: guns, crates, vehicles, buildings, furniture | Kiln (`references/kiln-route.md` in roblox-3d-model), not the batch |
+| creatures and animals | headless Blender, the creature route (`references/creature-route.md` in roblox-3d-model) |
+| hard surface (guns, crates, vehicles, buildings, furniture), plants, cloth | headless Blender, code-built in bpy |
+| only when the manifest asks for the generated look, or for Kiln | the batch below (its stage 3 is the Hugging Face Space, one or two meshes a day on the free quota), or `references/kiln-route.md` |
 | character hair | a hair skill, if you have one (it needs a real reference hair). Never the batch |
 | out of quota, run must keep moving | T0+ `primitive_fallback.py`, logged as a debt |
 
@@ -242,7 +239,7 @@ python scripts/verify_ui.py <game>/design/ui/*.json
 `verify_shown.py` are green once the client is wired, `verify_icon_wiring.py`
 exits 0, and the PNG was looked at once at sign-off.
 
-**Traps:** `ClipsDescendants` does not clip rotated frames. A label the client
+**Traps:** a label the client
 fills at runtime carries the `<unbound>` sentinel until it is wired. Skipping
 `upload_icons.py` is the `Image=""` defect in stage 10b.
 
@@ -284,6 +281,9 @@ with `upload_animation.py` (headless, verified lossless) before section 6.
 ## 8. VFX
 
 Reads `design/vfx.json`.
+
+First, on this thread: gather a reference still per move (`scripts/ref_board.py` must pass)
+and get the storyboard of every original effect approved. The worker can do neither.
 
 Build every effect by roblox-vfx's authoring route ("HIGH-QUALITY VFX, every
 time"): one consistent look per game, a reference picture per big effect, our own

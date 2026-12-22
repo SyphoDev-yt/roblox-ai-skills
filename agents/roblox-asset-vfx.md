@@ -29,6 +29,11 @@ ParticleEmitter with made-up numbers is also wrong.
   what it is for, burst or loop.
 - One consistent look for the whole game, as the brief or the game's design
   describes it.
+- `<game>/work/refs.json` with its reference stills, and the approved storyboard. The
+  parent makes both before it starts you: you have no browser and cannot ask the user.
+  Check the first with `python scripts/ref_board.py <game>/work/refs.json`. If that fails,
+  or an original effect has no approved storyboard, report the effect as not started
+  instead of building it. Placeholder effects need neither.
 
 ## Route, per effect (run from `~/.claude/skills/roblox-vfx`)
 

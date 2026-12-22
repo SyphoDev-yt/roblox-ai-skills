@@ -109,42 +109,29 @@ the same frame as a State (a `UIListLayout` settles a frame later: re-apply at
 canvas `UIScale`. The remote side of the same bug is in `roblox-code/references/traps.md`
 (the first listener takes the queued State).
 
-## Read this first: seven things that will bite
+## Read this first: what will bite
 
-**1. CLIP takes 77 tokens and truncates the rest SILENTLY.** The first icon batch
-sent 161. Every isolation clause - "single object", "plain grey background", "no
-text" - was cut before the model saw it, and four prompts came back as scenes and
-pattern wallpaper. One warning line in a log was the only sign. `kaggle_run.py` (in
-`roblox-3d-model`) refuses to push an over-budget prompt, and the framing that decides
-usability goes in the prompt HEAD, ahead of the subject.
+**1. CLIP takes 77 tokens and truncates the rest SILENTLY.** An over-long prompt loses its
+isolation clauses ("single object", "plain grey background", "no text") and comes back as a
+scene or pattern wallpaper. Put the framing that decides usability in the prompt HEAD, ahead
+of the subject.
 
-**2. The Kaggle client RETURNS errors, it does not raise them.**
-`dataset_create_new` on an existing dataset returns `status="error"` and the old
-code caught only exceptions, so the fallback to `dataset_create_version` never
-ran and the dataset sat on version 1 forever. Every reroll silently regenerated
-the FIRST batch's prompts, on time, looking plausible. Prompts now carry a
-`batch_id`, the kernel echoes it, and `fetch` refuses a mismatch.
+**2. A rotated PARENT does not clip its children** unless it sits in a `CanvasGroup`.
+Rotated children of an unrotated parent are clipped
+(`StarterGui.ClipsDescendantsSupportsRotation`). A `UIGradient` with a hard transparency
+step (the angle drawn as a gradient on the unrotated element) needs neither.
 
-**3. `ClipsDescendants` and ROTATED elements: mostly FIXED by Roblox (2026-12-03).**
-Until September 2026, rotated descendants were not clipped, so an angled chevron
-header threw diagonal bands across the viewport. Since 2026-09-24
-`StarterGui.ClipsDescendantsSupportsRotation` defaults to Enabled, and from November
-2026 the new behaviour is permanent: rotated children ARE clipped. What remains: a
-rotated PARENT still cannot clip its children unless it sits in a `CanvasGroup`. A
-`UIGradient` with a hard transparency step (the angle drawn as a gradient on the
-unrotated element) still works and needs neither.
-
-**4. Do not chroma key a generated icon.** Keyers compare Cb/Cr and magenta
+**3. Do not chroma key a generated icon.** Keyers compare Cb/Cr and magenta
 shares the Cr axis with red, so a magenta key eats the reds and pinks that fill
 an icon set. Generate on flat grey and flood fill from the border instead: this
 style has a thick opaque outline, so the fill stops dead at the artwork.
 `icon_cutout.py` does it.
 
-**5. A dark stroke of 4 is a HEADING value.** Applied to 24px brown body text on
+**4. A dark stroke of 4 is a HEADING value.** Applied to 24px brown body text on
 a cream panel it reads as mud. `textStroke` is explicit per label, and 0 is the
 right answer for small dark text.
 
-**6. THE PNG AND THE .model.json CAN AGREE ON EVERY VALUE AND STILL DISAGREE ON
+**5. THE PNG AND THE .model.json CAN AGREE ON EVERY VALUE AND STILL DISAGREE ON
 ARRANGEMENT.** This is the one real limit of the "same tree" guarantee, and every
 instance of it was found by a Studio render, never by the preview:
 
@@ -168,7 +155,7 @@ instance of it was found by a Studio render, never by the preview:
 
 **Render one page in Studio before trusting a set of them.**
 
-**7. Never replace a directory inside a cloud-synced folder.**
+**6. Never replace a directory inside a cloud-synced folder.**
 `mv` plus `cp -r` made the sync client write conflict copies named
 `<file>-<machine name>.png` holding the NEW images while the OLD files kept the
 canonical names. 37 icons updated, 4 silently did not, and it surfaced only as two
@@ -184,19 +171,8 @@ Every icon in this skill is generated or drawn by the skill itself (no third-par
 icon pack is needed). A page builds before any icon exists: an `icon` element with no
 matching PNG is skipped in the preview and carries a named placeholder in the emitted tree.
 
-**Generate on Cloudflare, not on a GPU.** Measured on the same prompts:
-
-| | Kaggle / SDXL | Cloudflare / FLUX.1-schnell |
-|---|---|---|
-| Per icon | 59s | **1.2s** |
-| 33-icon set | ~40 min | **~40s** |
-| Rejected by the checks | 12 of 38 | **0 of 33** |
-
-The reason is hardware, not prompting. Kaggle hands out a Tesla P100 (sm_60,
-2016) or a T4, with no way to choose, and **neither supports bf16** - which every
-current model is built around. A 12B FLUX-class model dies with CUDA OOM on that
-card even with CPU offload. Cloudflare runs it on their hardware and returns a
-PNG.
+**Generate on Cloudflare.** FLUX.1-schnell there returns an icon in about 1.2 s, so a
+33-icon set takes about 40 s; measured, 0 of 33 were rejected by the checks.
 
     python scripts/gen_icons_cf.py --manifest <your icons manifest>.json --out <project>/_cf_raw
     python scripts/icon_cutout.py --in <project>/_cf_raw --out <project>/icons --size 256 --sheet <project>/icons_sheet.png
@@ -233,9 +209,6 @@ The icon bank (`gen_icon_bank.py`) exists because `ui_build.py` strips Content-t
 properties from the `.model.json` by default (a live Rojo plugin died on one): every
 ImageLabel carries an `IconName` attribute and a client controller applies the id from
 the bank. `verify_icon_wiring.py` proves every ImageLabel will actually get a picture.
-
-Kaggle is OFF for everything, icons and meshes alike (see the notice at the top):
-its terms ban this use. Use the Cloudflare route above.
 
 ### 2. Pages
 
@@ -295,10 +268,7 @@ python scripts/patterns.py motif --from <render_or_icon.png> --name mascot --out
 
 Upload it with the icons. Opacity 0.04-0.08 on a body, 0.06-0.10 on a card.
 
-**Preview fix (2026-12-03).** The PNG used to squeeze every icon into a `min(w, h)` square,
-which squashed non-square art (a 2.4:1 banner drew as a square) while Studio's
-`ScaleType.Fit` kept its shape. It now fits keeping aspect, as Studio does. Wide or tall art
-in older mockups looked smaller than it really was.
+**Icon aspect.** The PNG fits icons keeping their aspect, as Studio's `ScaleType.Fit` does.
 
 **Rojo**: 7.4.1 and 7.6.1 REFUSE a `.model.json` that uses any of these
 ("Unknown property UIShadow.Transparency"); measured 2026-12-03. `ui_build.py`

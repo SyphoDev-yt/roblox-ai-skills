@@ -1,6 +1,6 @@
 ---
 name: roblox-skills-setup
-description: Set up the free Roblox game-creation skills on THIS machine - check which tools are installed (Python, Rojo, Wally, Lune, Selene, StyLua, Blender, the Roblox Studio MCP), walk the user through anything missing, then write each skill's personal LOCAL.md (folders, tool paths, rig file, VFX library location, env var names for keys) by asking the user and auto-detecting what it can, and finish with a smoke test. Use this the first time after installing the skills, whenever a skill says "LOCAL.md not found", when the user moves folders or installs a new tool, or when they ask "how do I set these skills up", "what do I need installed", or "why can't the skill find Blender/Rojo/my library".
+description: Set up the free Roblox game-creation skills on THIS machine - check which tools are installed (Python, Rojo, Wally, Lune, Selene, StyLua, luau-lsp, Blender, the Roblox Studio MCP), walk the user through anything missing, then write each skill's personal LOCAL.md (folders, tool paths, rig file, VFX library location, env var names for keys) by asking the user and auto-detecting what it can, and finish with a smoke test. Use this the first time after installing the skills, whenever a skill says "LOCAL.md not found", when the user moves folders or installs a new tool, or when they ask "how do I set these skills up", "what do I need installed", or "why can't the skill find Blender/Rojo/my library".
 ---
 
 # Set up the Roblox skills on this machine
@@ -37,11 +37,12 @@ Code's config files, that is not an error by itself: it is often registered
 another way. The live check in Step 5 is what counts. Then ask which parts they want to use. A sensible
 order for someone new:
 
-1. **Code** (`roblox-code`): Rojo, Wally, Lune, Selene, StyLua. Free.
+1. **Code** (`roblox-code`): Rojo, Wally, Lune, Selene, StyLua, luau-lsp. Free.
    Easiest route is a toolchain manager: install Rokit (or Aftman), then
    `rokit add rojo-rbx/rojo`, `rokit add UpliftGames/wally`,
    `rokit add lune-org/lune`, `rokit add Kampfkarren/selene`,
-   `rokit add JohnnyMorganz/StyLua` (repo names can change; check each
+   `rokit add JohnnyMorganz/StyLua`, `rokit add JohnnyMorganz/luau-lsp`
+   (`check.py` fails without it; repo names can change, so check each
    project's README). The scaffolder also writes these into the game's own
    toolchain file.
 2. **Roblox Studio MCP.** The official one that ships with Roblox Studio. In
@@ -50,8 +51,9 @@ order for someone new:
    skill that touches Studio uses this server; use one Studio connection at a
    time.
 3. **UI, maps, VFX, SFX**: Python only, plus Studio.
-4. **3D models and animation**: Blender 4.x. 3D models also need a GPU
-   for the mesh step (a Hugging Face Space with `HF_TOKEN`). **Do not use Kaggle**: its terms ban this use and it got
+4. **3D models and animation**: Blender 4.x. Models are built in headless Blender
+   with no GPU; only the optional image-to-3D route needs a Hugging Face Space with
+   `HF_TOKEN`. **Do not use Kaggle**: its terms ban this use and it got
    an account banned. Read `roblox-3d-model/references/licences.md` before
    using a model: some model licences exclude some regions or commercial use.
 5. **Permanent uploads** (optional): a free Roblox Open Cloud API key with
@@ -105,10 +107,14 @@ Add a short `## My preferences` section at the end of each `LOCAL.md` if the
 user has any (art style, colours they like, things they never want). The
 skills read it.
 
-## Step 4: the VFX library (explain this, it surprises people)
+## Step 4: VFX (explain this, it surprises people)
 
-`roblox-vfx` ships with **no effects**. It is a harvester: you build your own
-library from VFX packs you have the right to use.
+`roblox-vfx` ships with **no harvested effects and no textures**. Its normal route authors each
+effect from textures and meshes it generates on this machine ("First run" in its
+`SKILL.md`).
+
+A library harvested from VFX packs is optional: it is for study, prototypes and
+placeholders, and effects from it are not shipped in a published game. If the user wants one:
 
 1. On the Creator Store, find free VFX packs you like and click **Get** so
    they are in YOUR inventory. This step is manual on purpose: Studio refuses
@@ -117,14 +123,13 @@ library from VFX packs you have the right to use.
 3. Ask Claude to "harvest the VFX in this place" with `roblox-vfx`. It reads
    every emitter's properties out of Studio into JSON recipes in your library
    folder, then classifies them so you can search ("ice ring", "fire burst").
-4. Check each pack's own terms before using its effects in a published game.
 
 ## Step 5: smoke test
 
 Run what the user set up, and report pass/fail honestly:
 
-- Code: scaffold a throwaway project with `roblox-code` and run its four
-  gates (build, test, lint, format). All four should pass on a fresh scaffold.
+- Code: scaffold a throwaway project with `roblox-code` and run its `check.py`.
+  It should end with `all gates green` on a fresh scaffold.
 - Map: `python scripts/prove.py minimal` in the `roblox-map` folder. Expect
   `RESULT: WARN` (only P11, empty space, which is normal for a two-deck test
   map). Then `python scripts/plan.py minimal --prove -o plan.png` and open it.

@@ -16,9 +16,8 @@ which is why you run on a cheap, fast model.
 
 **Sound is chosen by asset id, never by file.** Do not download, generate or write
 audio files, and do not upload anything: a free Creator Store audio id plays in any
-place with no upload and no Open Cloud quota (see roblox-sfx's SKILL.md). Licence
-notes per file are no longer part of this stage. Each sound's credit travels in the
-emitted SoundBank.
+place with no upload and no Open Cloud quota (see roblox-sfx's SKILL.md). Each sound's
+credit travels in the emitted SoundBank.
 
 You have no Studio tools. Studio is the only thing that produces facts here
 (`IsLoaded` and a measured `Sound.TimeLength`), so you stop at the probe. You do not

@@ -96,8 +96,7 @@ python $S/verify_shown.py  --ui <game>/assets/ui --client <game>/src/client
 **5. Look at each PNG once, at the end, at the reference resolution.** The checks
 cannot judge taste, colour weight or whether a screen reads at a glance.
 
-Traps: `ClipsDescendants` does not clip rotated frames, so use a `UIGradient` hard
-step. Text colours come from the theme (`ink`, `inkSoft`, `onDark`). Touch targets
+Traps: text colours come from the theme (`ink`, `inkSoft`, `onDark`). Touch targets
 are 88px at the 1280x720 reference.
 
 ## Manifest (the deliverable the orchestrator reads)

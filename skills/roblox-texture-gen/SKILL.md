@@ -9,14 +9,9 @@ description: "Texture or reskin Roblox meshes and parts with the OFFICIAL Roblox
 > `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
 > `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
 
-> **Status: written from the official tool schemas, not yet run end to end.**
-> An older version of this skill was broken four ways, and each is now a rule
-> below: it called a third-party `robloxstudio-mcp` whose tools may not exist on
-> your machine; it uploaded a **Decal** into `TextureID`, which silently does
-> nothing; it put the framing words at the END of the prompt, where they must come
-> FIRST; and it relied on anonymous Pollinations, which now serves only `sana`
-> whatever model you ask for. On your first real run, record what each tool
-> actually returned in the "Measured" table at the bottom.
+> **Status: written from the official tool schemas, not yet run end to end.** On your
+> first real run, record what each tool actually returned in the "Measured" table at
+> the bottom.
 
 ## Which route
 

@@ -35,14 +35,11 @@ That report is only coherent if those tools are *supposed* to work in Play. A
 regression against a working baseline is much better evidence than a docs page,
 because someone had to notice the loss.
 
-**The caveat, and it is the important one** (strength: documented, not tested
-here): `execute_luau` runs in the **plugin's** DataModel, and the plugin's
-DataModel is isolated from the running game. So "works during Play" means the
-call succeeds, not that it can read the running game's server state. That is the
-same wall measured here with the third-party server, and it is structural rather
-than a bug.
+**The limit** (strength: measured 2026-10-07, rule 5 below): with `datamodel_type:
+"Server"` or `"Client"`, `execute_luau` reads the running game's instances, attributes
+and LogService, but not its module state, because its `require` returns a separate copy.
 
-**If a run genuinely needs live server or client state**, the specialist is
+**If a run genuinely needs live module state**, the specialist is
 `Chrrxs/robloxstudio-mcp` (MIT, actively maintained, v3.0.3). Its README states
 `eval_server_runtime` and `eval_client_runtime` "execute in a live server or
 client context and use the same `require` cache as your game scripts", plus
