@@ -19,12 +19,12 @@ from pathlib import Path
 
 AFTMAN = """# {title} - pinned toolchain (run `aftman install`)
 [tools]
-rojo = "rojo-rbx/rojo@7.4.1"
+rojo = "rojo-rbx/rojo@7.8.0"
 wally = "UpliftGames/wally@0.3.2"
-selene = "Kampfkarren/selene@0.28.0"
-stylua = "JohnnyMorganz/StyLua@0.20.0"
-lune = "lune-org/lune@0.8.9"
-luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"
+selene = "Kampfkarren/selene@0.33.0"
+stylua = "JohnnyMorganz/StyLua@2.7.0"
+lune = "lune-org/lune@0.11.2"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.71.0"
 """
 
 WALLY = """[package]
@@ -342,9 +342,10 @@ for _, fileName in fs.readDir(TESTS_DIR) do
 \t\tcontinue
 \tend
 \tlocal specPath = `{{TESTS_DIR}}/{{fileName}}`
-\t-- Lune's require appends .luau itself and resolves relative to the CWD,
-\t-- so this must be run from the project root.
-\tlocal requirePath = `{{TESTS_DIR}}/{{fileName:gsub("%.luau$", "")}}`
+\t-- Lune 0.10 and later resolve require from THIS file and need a ./ or ../ prefix
+\t-- (0.8 took a bare path from the CWD). fs.readDir still reads from the CWD, so run
+\t-- this from the project root.
+\tlocal requirePath = `../{{TESTS_DIR}}/{{fileName:gsub("%.luau$", "")}}`
 \tlocal ok, specOrErr = pcall(require, requirePath)
 \tif not ok then
 \t\tfailed += 1
