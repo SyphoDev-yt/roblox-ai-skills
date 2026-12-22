@@ -5,9 +5,8 @@ description: Live market research for a Roblox game idea or genre. Finds out whe
 
 # Roblox market research
 
-> **First time on this machine?** Read `LOCAL.md` in this folder. If it does not exist, run the
-> `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
-> `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
+> This skill needs no machine-specific settings. If a `LOCAL.md` exists in this folder, read
+> it for the user's preferences; if there is none, carry on.
 
 The job is a market read that holds up: what exists, how it is doing, and whether games like this one work.
 Two mistakes are common, and the method is built to stop them:

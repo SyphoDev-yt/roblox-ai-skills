@@ -1,6 +1,6 @@
 ---
 name: create-roblox-game
-description: "Take a Roblox game from a genre to something built, assembled, playable and published - research and plan, code, art, animation and sound, playtest, publish - in six sections. By default a build runs all six end to end with no approval stops; for people who want to stop and check between sections, it can run ONE SECTION PER SESSION with a HANDOFF.md between sessions so the chat can be cleared after each approved section. Drives the whole toolchain - market research, a design contract, the code project, map, meshes, textures, UI, animation, VFX and sound, then assembly in Studio, playtest and publish. This is the FRONT DOOR: it owns research, design and assembly itself and delegates each asset stage to the skill that already proves that stage. Use whenever the user wants a Roblox game made, built, started or prototyped, says \"make me a game\" or names a genre to build (incremental, battlegrounds, ...), asks to \"complete the research and plan stage\" or any other stage, says \"continue with the development of the <genre> game\", approves a finished section (\"approved\", \"looks good\"), or asks what is still missing before a game can be built."
+description: "Take a Roblox game from a genre to something built, assembled, playable and published - research and plan, code, art, animation and sound, playtest, publish - in six sections. By default a build runs all six end to end with no approval stops between sections; for people who want to stop and check between sections, it can run ONE SECTION PER SESSION with a HANDOFF.md between sessions so the chat can be cleared after each approved section. Drives the whole toolchain - market research, a design contract, the code project, map, meshes, textures, UI, animation, VFX and sound, then assembly in Studio, playtest and publish. This is the FRONT DOOR: it owns research, design and assembly itself and delegates each asset stage to the skill that already proves that stage. Use whenever the user wants a Roblox game made, built, started or prototyped, says \"make me a game\" or names a genre to build (incremental, battlegrounds, ...), asks to \"complete the research and plan stage\" or any other stage, says \"continue with the development of the <genre> game\", approves a finished section (\"approved\", \"looks good\"), or asks what is still missing before a game can be built."
 ---
 
 # Make a Roblox game, end to end
@@ -21,8 +21,8 @@ one-shot request: build the whole game in one run, with no approval stop after e
 section and no "clear the chat" handoff. Still work through the six sections in order
 (the loop is played before art), pass each `section.py close N` gate and carry
 straight on, keep `HANDOFF.md` current so a compacted context can resume, save the
-place to Roblox as work lands, and ask only real blockers: credentials, creating the
-universe or place, publishing.
+place to Roblox as work lands, and ask only real blockers (credentials, creating the
+universe or place, publishing) and the storyboard approvals that VFX and cutscenes need.
 
 **Section mode** is for people who want to stop and check between sections, or whose
 usage limit will not carry the whole pipeline in one session. Use it when the user
@@ -247,7 +247,7 @@ Until all five hold, there is nothing to report. Keep working.
 **In section mode the same rule applies to the section:** until `section.py
 close N` passes there is nothing to report. When it passes, stop there.
 
-**The two things that are still allowed to interrupt a run**, and only these:
+**The three things that are still allowed to interrupt a run**, and only these:
 
 - A question whose answer changes what gets built and that you cannot settle
   from the brief, the code or a sensible default. Ask it in one line and carry
@@ -255,6 +255,9 @@ close N` passes there is nothing to report. When it passes, stop there.
 - A genuine blocker outside your reach: a credential you do not have, an API
   that is down, a decision that is legally or financially the user's. Say what
   is blocked, say what you did with the rest, and keep going on the rest.
+- A storyboard that a stage skill wants approved before anything is built from it
+  (`roblox-vfx` for original effects, `roblox-cutscene`). Show it, ask once, and carry on
+  with everything that does not depend on the answer.
 
 "I have used a lot of budget", "this is a good stopping point", "the next part
 is large" and "I should check in" are **not** blockers. Neither is a stage
@@ -322,7 +325,7 @@ Checked live on 2026-08-30, not remembered:
 | meshes | Ready, routed by shape class: reuse the game's own models first, then every model built in headless Blender (creature route, bpy component builds for hard surface, bpy foliage; the Hugging Face Space and Kiln are optional), hair via a hair skill if you have one. Upload as `Model` never `Mesh`, texture as `Image` never `Decal`, then `install_templates.py` |
 | meshes: colour | **Ready. PAINT it** (`paint_texture.py`), which is exact because there is no camera to align. The older concept-*projection* route is the broken one and is only for assets that need the concept's actual markings |
 | meshes: Kaggle | **Do not use.** Its terms ban this use; see the notice in roblox-3d-model |
-| playtest | **Studio's built-in MCP does have working play-mode tools.** The play-mode wall measured on earlier builds belongs to the *third-party* server. See `references/mcp.md` - switch servers before the run |
+| playtest | Ready. Studio's built-in MCP starts, drives, captures and reads play mode; what it cannot reach is in `references/mcp.md` |
 | publish | `ROBLOX_API_KEY` authenticates. The universe and place are **the user's to create by hand**, once, which the ledger's rules count as a free intervention |
 
 So: **the pipeline is ready end to end**, with one human action at the start
@@ -620,11 +623,9 @@ never stop one you did not start; and after any Studio work leave the Edit camer
 ### A SCREENSHOT CAN BE A STALE FRAME. PROVE IT IS FRESH BEFORE BELIEVING IT.
 
 **Studio's viewport can stop redrawing geometry while its chrome keeps updating,
-and a screenshot (`screen_capture`; then the third-party `capture_screenshot`) will hand you the frozen frame with no indication that
-anything is wrong.** Measured 2026-09-09: three consecutive screenshots came back
-byte-identical - down to a stuck tooltip - across two camera moves and 897
-instances being created. Reading them as evidence produced a confident, wrong
-"the map is still boxes" that survived several rounds of investigation. The
+and `screen_capture` will hand you the frozen frame with no indication that anything
+is wrong.** In one case three screenshots in a row came back byte-identical across two
+camera moves and 897 new instances, and were read as "the map is still boxes" when the
 meshes had been there the whole time.
 
 **Put a changing witness in every frame you intend to reason from.** Anything
@@ -643,10 +644,9 @@ playtest. **Two cheap ways to catch it before it costs an hour:**
 - `RunService:IsRunning()` against what the toolbar shows.
 
 When they disagree, stop investigating the game and restart Studio. Nothing you
-measure in that state means anything. Symptoms: `start_playtest` answering "a
-test is already running" while the editor sits in edit mode; toolbar clicks
-raising tooltips but never activating; `stop_playtest` reporting success with no
-effect.
+measure in that state means anything. Symptoms: starting a playtest is refused as
+already running while the editor sits in edit mode; toolbar clicks raise tooltips but
+never activate; stopping the playtest reports success with no effect.
 
 ### PLAY IT. THE EDIT-MODE GATES DO NOT KNOW WHETHER THE GAME WORKS.
 
@@ -659,9 +659,9 @@ has not been played has not been tested, no matter how green it is.
 1. **Read the Output FIRST**, before the first playtest of a session:
    `get_console_output` reads the running game's log, the cheapest complete
    channel (`Window > Output` is the same log on screen; `execute_luau` on the
-   Server or Client DataModel reads live state, at seconds per call). On the old
-   third-party server it was the ONLY channel. A whole afternoon went into guessing
-   from screenshots while one log line - `icons applied: 4` - had the answer.
+   Server or Client DataModel reads live state, at seconds per call). A whole
+   afternoon went into guessing from screenshots while one log line -
+   `icons applied: 4` - had the answer.
 2. **Cover the second player with a scripted stand-in, not a second client.** A
    solo run cannot land a hit, so combat, combos, ragdoll, the parry and every
    hit-triggered effect go untested, and it hides round-flow bugs (one run had
@@ -695,7 +695,7 @@ has not been played has not been tested, no matter how green it is.
    a question: `execute_luau` on the Server DataModel reads instances and
    attributes but not module state (its `require` is a separate copy, so Knit
    reports "not started"), and the Studio command bar runs outside Knit too.
-   (On the old third-party server it could not even do that.) That left eight melee hits that visibly
+   That left eight melee hits that visibly
    swung and did nothing, with no way to tell a rejected intent from a landed
    one - the client plays its swing animation on input, so the two look
    identical. Every gameplay service should carry a trace behind an attribute
@@ -1182,7 +1182,7 @@ So the animation stage must, **before authoring**:
    weapon ("head up, shaft crossing the lead shoulder");
 3. **judge its own contact sheet against that sentence**, not against itself.
 
-`roblox-animation` carries this as step 3a and the corresponding rule in step 4.
+`roblox-animation` carries this as step 2a and the corresponding rule in step 3.
 The orchestrator's job is to refuse an animation deliverable that has no `_intent`
 naming the carry, because that is the only evidence that the question was asked.
 
@@ -1493,11 +1493,16 @@ python ~/.claude/skills/roblox-build-orchestrator/scripts/run_log.py init --dir 
 | 6 ui | `roblox-asset-ui` | **opus** |
 | 7 animation | `roblox-asset-anim` | **opus** |
 | 8 vfx | `roblox-asset-vfx` | **opus** |
-| 9 sfx | `roblox-asset-sfx` | **opus** (finds and emits the probe; THIS thread runs `probe.lua`/`report.lua` in Studio, then pick and bank) |
+| 9 sfx | `roblox-asset-sfx` | **haiku** (finds and emits the probe; THIS thread runs `probe.lua`/`report.lua` in Studio, then pick and bank) |
 
-**Pass `model` explicitly on every Agent call: the model the user named last, else
-opus**, and cap heavy parallel agents at about five (more than that runs into usage
-limits). The haiku tier this table once gave sfx and research is retired.
+**Pass `model` explicitly on every Agent call: the model the user named last, else the
+one in this table** (sonnet for a `roblox-market-scout`), and cap heavy parallel agents at
+about five (more than that runs into usage limits).
+
+**Before launching the vfx worker, do two things on this thread:** gather the reference
+stills and get the storyboard approved (`roblox-vfx`, REFERENCES FIRST and STORYBOARD
+FIRST). The worker has no browser and cannot ask the user, so its brief names the approved
+storyboard and `work/refs.json`. A cutscene's storyboard is approved the same way.
 
 **Brief workers to current standards.** Before launching, compare each brief's and
 skill's date with the user's newest corrections, write the newer rules into one
@@ -1545,8 +1550,8 @@ token cost, and it has two independent halves:
    Images are the sharpest case: contact sheets, paint sheets and screenshots are
    expensive, never leave a context once read, and re-send forever. In a worker
    they stay in the worker.
-2. **Model tier.** Tiering only applies to work running inside a subagent; the
-   model itself now follows the rule above, not a per-stage tier.
+2. **Model tier.** A cheaper model is only possible inside a subagent, which is how the
+   sfx worker runs on haiku while this thread does not.
 
 **What fan-out does NOT buy, and do not pretend otherwise.** Five of the six
 defects in that run's mesh stage lived at the **seam between stages**, not inside
@@ -1588,10 +1593,10 @@ or ledger logic in here.
 Stage-by-stage commands, with the exact input each skill wants and the exit
 criterion for each: `references/pipeline.md`.
 
-Which MCP server to connect, what it can and cannot do during Play, and the
-seven known failure modes with their dates and fixes: `references/mcp.md`. Read
-it once before the first run - two of those failures are open bugs with no fix,
-and one of them silently turns the server off after a Studio update.
+Which MCP server to connect, what it can and cannot do during Play, and the known
+failure modes with their dates and fixes: `references/mcp.md`. Read it once before the
+first run: some of those failures are open bugs with no fix, and one of them silently
+turns the server off after a Studio update.
 
 **Splitting a run across a second coding agent or IDE: CONSIDERED AND DECLINED.
 Do not propose it unprompted.** The split was costed on a real run and declined on

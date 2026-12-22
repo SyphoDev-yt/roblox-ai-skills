@@ -1,13 +1,12 @@
 ---
 name: roblox-sfx
-description: Source, verify and wire the sound for a Roblox game from the Creator Store by asset id - footsteps, gunshots, animal calls, UI clicks, ambience, music - with no upload, no Open Cloud audio quota and no API key. Searches the same unauthenticated toolbox endpoints Studio's own audio tab uses, then PROVES each candidate in Studio (IsLoaded plus a measured Sound.TimeLength) before anything is chosen, because the toolbox's own duration field is wrong often enough to be dangerous. Emits a SoundBank data module (2-3 verified takes per role, rotated with no immediate repeat), a SoundMix of SoundGroup levels with music ducking, an Sfx runtime helper that fails inert, and an install script so the bank can be heard in an open place immediately. Use whenever the user wants sound effects, audio, SFX, music or ambience for a Roblox game, wants sounds found and wired rather than dragged in by hand, is picking audio for a build, or asks why a Sound is silent, has no length, or will not load in their place.
+description: "Find, verify and wire sound for a Roblox game from the Creator Store by asset id, with no upload and no API key. Use whenever the user wants sound effects, audio, music or ambience for a Roblox game (footsteps, gunshots, animal calls, UI clicks), wants sounds wired rather than dragged in by hand, is picking audio for a build, or asks why a Sound is silent, has no length or will not load. Each candidate is measured in Studio (IsLoaded and Sound.TimeLength) before it is chosen. Emits a SoundBank with rotating takes, a SoundMix of group levels with music ducking, and an Sfx helper that fails inert."
 ---
 
 # Roblox sound, by id, verified
 
-> **First time on this machine?** Read `LOCAL.md` in this folder. If it does not exist, run the
-> `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
-> `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
+> This skill needs no machine-specific settings. If a `LOCAL.md` exists in this folder, read
+> it for the user's preferences; if there is none, carry on.
 
 The whole skill rests on one fact, measured not assumed:
 

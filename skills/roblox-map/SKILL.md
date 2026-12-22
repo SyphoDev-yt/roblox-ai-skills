@@ -1,6 +1,6 @@
 ---
 name: roblox-map
-description: "Build and PROVE Roblox maps, levels and arenas headlessly from a JSON spec - greybox decks, cover, ledges, ramps, stairs, spawns, kill planes, and organic smooth-voxel terrain with beaches, cliffs, roads, caves and tides - emitting an annotated plan PNG, a physics-checked verification report, and either a Luau builder or an .rbxmx, all from ONE resolved tree so the plan cannot drift from what ships. The point of the skill is the PROVER: it answers \"can a player actually reach that, and can they reach somewhere they should not\" from raycasts and the game's real movement numbers, catching floating platforms, unreachable high ground, pockets with no way out, blocked sightlines, uneven rings, interpenetrating parts, flat or boxy terrain, zones the tide cuts off, buried spawns and ring-out windows shorter than a ragdoll. Use whenever the user wants a Roblox map, arena, level, greybox, blockout, island or map layout generated rather than dragged together in Studio, wants a map checked for playability before building it, or asks why a jump does not reach, why a ledge cannot be climbed back out of, why a ramp or staircase is unclimbable, why a map sits on the Studio grid, or why players can get somewhere they should not."
+description: "Build and prove Roblox maps, levels and arenas headlessly from a JSON spec. Use whenever the user wants a Roblox map, arena, level, greybox, blockout, island or terrain layout generated, wants a map checked for playability before building it, or asks why a jump does not reach, a ledge cannot be climbed out of, a ramp or staircase is unclimbable, a map sits on the Studio grid, or players can get somewhere they should not. One resolved tree emits a plan PNG, a physics-checked report and a Luau builder or .rbxmx; the prover works out what a player can and cannot reach from raycasts and the game's own movement numbers."
 ---
 
 # Roblox maps, headless
@@ -346,7 +346,7 @@ starts `serve_map.py` and prints the bootstrap and the loaders. Then, through
    through the world: a new place's template SpawnLocation at (0, 0.5, 0) sat 85
    studs inside an island's ground with every terrain check green, and it was
    the only spawn after the whole map was built. **A playtest does not start
-   while the PC is locked or on remote control**: start_playtest reported
+   while the PC is locked or on remote control**: the start call reported
    running and the output log had no play session at all.
 4. **Verify the place** (below), then **look** at it.
 
@@ -470,7 +470,7 @@ first, and move removals to a tagged `ServerStorage` folder instead of
 2. **A WedgePart rises along its own +Z.** Verified by raycasting a 10x10x10
    wedge at five z values: `z=-4.5 -> y=0.50` through `z=+4.5 -> y=9.50`, flat
    across x.
-3. **`capture_screenshot` needs the Studio window RESTORED, not merely running.**
+3. **`screen_capture` (measured as the retired `capture_screenshot`) needs the Studio window RESTORED, not merely running.**
    A minimised window fails with a message blaming *viewport colour*. Check
    `IsIconic` before believing anything else.
 4. **Aim the edit camera by writing `Camera.Focus` AND `Camera.CFrame`
@@ -504,11 +504,8 @@ first, and move removals to a tagged `ServerStorage` folder instead of
 12. **Stairs are half-height.** Auto-step is about 2 studs; a 3-stud step is an
     unclimbable ladder (`references/movement-numbers.md`). The resolver refuses
     stairs whose step exceeds the profile's `autoStep`.
-13. **Asset upload needs credentials the MCP does not have by default.**
-    `upload_decal` fails with *No auth configured*; it wants `ROBLOSECURITY` or
-    `ROBLOX_OPEN_CLOUD_API_KEY`, and reports "no auth configured" even when a
-    perfectly good `ROBLOX_API_KEY` is set. Upload with roblox-3d-model's
-    `upload_asset.py` (Open Cloud, `ROBLOX_API_KEY`) instead.
+13. **Upload meshes and textures with roblox-3d-model's `upload_asset.py`** (Open Cloud,
+    `ROBLOX_API_KEY`).
 
 ---
 

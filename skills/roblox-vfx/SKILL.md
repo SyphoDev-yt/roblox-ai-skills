@@ -1,6 +1,6 @@
 ---
 name: roblox-vfx
-description: Build Roblox VFX to a pro standard headlessly - anime-style moves, slashes, beams, impacts, auras, ultimates, summons - authored as effect definitions you can judge frame by frame in a browser simulator of Roblox's own VFX instances, with a generated library of 2,000+ original textures, Blender meshes for anything the effect IS (weapons, creatures, craters, debris), a polish pass, pre-recording gates and a hit system that makes the target react like a body, then exported as a Studio kit. Every effect starts from real reference stills you gather, one per move (the gate is scripts/ref_board.py), and is delivered with a reference-vs-ours sheet. Also harvests free Creator Store VFX packs you have taken into your own account, or .rbxl/.rbxm files on disk with no Studio, into a searchable library of portable JSON recipes and emits them as a Luau runtime module (VFXKit). No harvested effects ship. Use whenever the user wants a Roblox particle effect, explosion, aura, hit effect, fire, smoke, sparks, magic or anime move made rather than dragged in by hand, wants effects that look professional rather than generic, wants to build a reusable VFX library from packs they own, or asks why their ParticleEmitter is invisible, never stops, or looks nothing like it did in the pack they copied it from.
+description: "Build professional Roblox VFX headlessly: anime moves, slashes, beams, impacts, explosions, auras, ultimates, summons, fire, smoke, magic. Use whenever the user wants a Roblox particle effect or hit effect made rather than dragged in by hand, wants effects that look professional rather than generic, wants a reusable library from VFX packs they own, or asks why a ParticleEmitter is invisible, never stops, or looks nothing like it did in its pack. Effects start from reference stills, are judged frame by frame in a browser simulator with generated textures and Blender meshes, then export as a Studio kit. Also harvests packs into a searchable recipe library for prototypes."
 ---
 
 # Roblox VFX, headless
@@ -377,7 +377,7 @@ blanks this player's screen.
   band picks far more of the map than it looks like it should.
 - **Judge the real game with Studio focused and not minimised.** Unfocused it drops to a crawl and stills repeat;
   minimised, desktop screen capture fails. Hide tutorial cards during a capture, and aim drops at the middle of town,
-  not at the crowd. If you must not bring Studio to the front, verify with in-Play `screen_capture` and data, and say
+  not at the crowd. Do not bring Studio to the front yourself: verify with in-Play `screen_capture` and data, and say
   so when a capture is blank.
 - **Porting a kit move into a real place** (unique SimPath names, the tween/set race, R15 to R6 caster rebuild,
   fitting body sprites to the real caster, joining the place's own cutscene system): roblox-cutscene
@@ -753,19 +753,9 @@ extracted packs, so it lives OUTSIDE the skill directory and every script takes
 | `assemble_kit.py`, `contact_grid.py`, `fetch_tex_hires.py` | build a game's kit from many recipes, see a whole kit on one sheet, pull high-res thumbnails of a flipbook |
 
 **Before touching Studio**, confirm your Studio bridge is actually live. A
-connected plugin and a working one are different things. With Roblox's official
-Studio MCP (recommended), call `list_roblox_studios` (pass the returned id as
-`studio_id`), then a trivial `execute_luau` (`return 1`) and a `screen_capture`.
-Where this file says `capture_screenshot`, that is the official server's
-`screen_capture`. With the older third-party `robloxstudio-mcp` server:
-
-```bash
-curl -s localhost:48741/health
-```
-
-`"pluginConnected": true` is the only signal that means anything there. If that
-looks fine and tools still time out, see *"When the MCP is connected but every call
-times out"* below.
+connected plugin and a working one are different things. Call `list_roblox_studios`
+(pass the returned id as `studio_id`), then a trivial `execute_luau` (`return 1`) and a
+`screen_capture`. If a call times out, restart Studio and the MCP client.
 
 **To build and judge effects from a library**, go to *"Previewing a harvested
 recipe"*. To add packs to one, go to *"Harvesting a pack"*.
@@ -807,7 +797,7 @@ user builds their own library from packs in their own account.
 
 ---
 
-## Read this first: fifteen things that will bite
+## Read this first: the traps that will bite
 
 **1. The MCP's generic property reader sees 18% of a ParticleEmitter.**
 `inspect_instance` (measured as its retired predecessor `get_instance_properties`) and `get_class_info` both return the same nine-field
@@ -859,20 +849,13 @@ born *inside* the torso and is occluded by it. To surround a character the
 particles must either be big enough to overlap the silhouette or be given enough
 outward speed to escape it. Use both for an aura.
 
-**5. `screen_capture` (measured as the retired `capture_screenshot`) needs the Studio window FOREGROUNDED, not merely
-un-minimised.** A minimised window fails with *"Ensure the Studio viewport is
-visible... Known Roblox bug: capture may fail if viewport renders a solid
-color."* The message blames the viewport colour. It cost three wrong hypotheses
-(backdrop size, `TimeScale`, an over-bright PointLight) before checking
-`IsIconic`.
-
-`IsIconic == false` is **not sufficient** — a restored-but-background window
-still times out. What reliably works is maximise plus foreground:
-
-```powershell
-[W]::ShowWindow($h, 3)          # SW_MAXIMIZE
-[W]::SetForegroundWindow($h)
-```
+**5. `screen_capture` (measured as the retired `capture_screenshot`) can fail or time out
+while the Studio window is minimised or behind other windows.** The error, *"Ensure the
+Studio viewport is visible... Known Roblox bug: capture may fail if viewport renders a
+solid color"*, blames the viewport colour when the cause is the window. Do not maximise
+Studio or bring it to the front yourself: the user may be working on the same PC. Judge
+from in-Play data first, and when only a picture will do, ask the user in one line to
+bring Studio to the front.
 
 The solid-colour failure is real too, so keep some sky or ground in frame rather
 than filling it with one flat backdrop.
@@ -1355,11 +1338,9 @@ hit. Dump the tree and look** (`get_descendants` with a `classFilter`, or a Luau
 walk printing `ClassName/Name/Parent.ClassName`). The input is fully visible.
 
 **Beam and Trail need structure, not values.** `Attachment0`/`Attachment1` are
-instance refs, recorded as `{"Ref": "<full name>"}`. Rebuilding means creating
-two attachments on the target and pointing the Beam at them, so a Beam recipe
-needs an `endpoints` block naming the two offsets. That block does not exist yet
-because no Beam has been harvested. Add it when the first one arrives, do not
-design it in advance.
+instance refs. `harvest.lua` records them as an `endpoints` block (two named offsets
+from the container origin), and the rebuild creates two attachments there and points
+the Beam or Trail at them.
 
 **Decide texture provenance at ingest, and expect most packs to fail it.** Good
 packs ship their own uploaded textures, so most harvested recipes will come back
@@ -1379,47 +1360,6 @@ Harvesting is the accelerator, not the foundation.
 
 ---
 
-## When the MCP is connected but every call times out
-
-> **Third-party `robloxstudio-mcp` only.** Everything in this section is about that server on ports
-> 48741/48742, kept because it was measured. Roblox's official Studio MCP has no ports, proxy or plugin
-> poll: check it with `list_roblox_studios`, and if a call times out, restart Studio and the MCP client.
-
-Costs an hour if you have not seen it. `/health` says `pluginConnected: true`
-and every tool call returns *"Studio plugin connection timeout"*.
-
-**Applies to the third-party `robloxstudio-mcp` server: two copies are running.** The second one does not enter
-proxy mode as intended: `listenWithRetry(app, host, 48741, 5)` succeeds on
-**48742**, so it believes it is primary and never promotes. Meanwhile the Studio
-plugin only ever polls **48741**. Your tools talk to one server; the plugin
-talks to the other, and neither reports anything wrong.
-
-```bash
-curl -s localhost:48741/health; curl -s localhost:48742/health
-```
-
-Two `"status":"ok"` replies with only one showing `pluginConnected: true` is the
-signature. Then:
-
-1. Kill the server holding the port the plugin is on — the one your tools are
-   NOT attached to. Killing yours ends the session's MCP.
-2. **A raw TCP forwarder from 48741 to your port is enough**, because the plugin
-   reconnects to whatever answers on 48741.
-3. **The plugin will still show as disconnected.** `GET /poll` does *not*
-   register an instance — only `POST /ready` does, and the plugin sends that
-   once at startup. Register it yourself, using the `instanceId` its polls
-   carry:
-
-   ```bash
-   curl -X POST http://localhost:<yourport>/ready \
-     -H "Content-Type: application/json" \
-     -d '{"instanceId":"<from the /poll query string>","role":"edit"}'
-   ```
-
-An ESTABLISHED TCP connection and a 200 on `/poll` both look healthy while the
-bridge is doing nothing. `pluginConnected` in `/health` is the only signal that
-means anything.
-
 ## Previewing a harvested recipe
 
 The loop for judging one recipe out of a library. Everything here is measured;
@@ -1435,8 +1375,8 @@ the traps referenced are the numbered ones above.
    python scripts/payload.py build --recipe "<lib>/recipes/X.json" --target "Workspace.__VFXTarget" --out work/b.lua
    ```
 
-2. **Stage a target RELATIVE TO THE CAMERA.** Setting `CurrentCamera.CFrame` in
-   edit mode does not stick (trap 14). Read the camera, then place the part at
+2. **Stage a target RELATIVE TO THE CAMERA.** To move the edit camera, write `Focus`
+   together with `CFrame` (trap 10). Otherwise read the camera, then place the part at
    `cf.Position + cf.LookVector * d`. The target must be a `BasePart` (trap 3).
    Put a mid-grey backdrop behind it but keep some sky or ground in frame, or the
    capture fails on the solid-colour bug (trap 5).
@@ -1458,8 +1398,7 @@ the traps referenced are the numbered ones above.
    for _, e in ipairs(emitters) do e.TimeScale = 0 end
    ```
 
-   Sample early / mid / late. Maximise and foreground the Studio window first
-   (trap 5) — `IsIconic == false` is not enough.
+   Sample early / mid / late. If the capture fails or times out, see trap 5.
 
 **What you are looking for, beyond "does it look nice":**
 

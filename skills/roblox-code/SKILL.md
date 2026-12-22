@@ -5,9 +5,8 @@ description: Write the Luau for a Roblox game the way it survives contact with a
 
 # Roblox code that can be proven without Studio
 
-> **First time on this machine?** Read `LOCAL.md` in this folder. If it does not exist, run the
-> `roblox-skills-setup` skill (or copy `LOCAL.template.md` to `LOCAL.md` and fill it in).
-> `LOCAL.md` holds your paths and tool locations; it is yours and is never shared.
+> This skill needs no machine-specific settings. If a `LOCAL.md` exists in this folder, read
+> it for the user's preferences; if there is none, carry on.
 
 The hard constraint on this platform is not the language, it is **feedback**. A
 running Roblox game is slow and partial to inspect from outside. Studio's built-in

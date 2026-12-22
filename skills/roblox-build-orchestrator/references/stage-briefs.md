@@ -56,7 +56,7 @@ says whether that worker may:
 
 | Worker | Uploads |
 |---|---|
-| map | only with `--upload` when the brief names the owner (user or group) |
+| map | no: it lists the assets that need ids, and the assembly thread uploads them |
 | mesh | yes: Model (GLB) + Image (colour map) via `batch.py publish` |
 | ui | yes: icons as Image via `upload_icons.py` (content-hash keyed; Roblox cannot delete, so no needless uploads) |
 | anim | yes, once the assembly thread has produced `dump.json` |
@@ -79,8 +79,8 @@ models first, on the blockout the loop was played on.
 
 OUTPUT
 Artifacts under <game>/work/map/ (never <game>/src/): the blockout reference +
-manifest, Map.rbxmx (line, route, arena) or dressing.json + assets.json (terrain,
-islands), plan.png, lighting.lua, report.json, contract.json.
+manifest, Map.rbxmx (arena) or terrain/ (terrain), plan.png,
+lighting.lua, report.json, contract.json.
 A copy of your report as JSON at build/run-3/manifests/map.json: every artifact
 path, each prover check by name with its verdict, the contract result, part and
 mesh counts, reused models vs newly generated, reference images looked at, and the
@@ -91,7 +91,7 @@ The roblox-map skill, by the route for the map's layout. Reuse what the game
 already has; generate only a real gap, from a downloaded reference.
 
 BOUNDARIES
-No Studio. Upload only if this brief names the owner: <user | group id>.
+No Studio and no uploads: list the assets that still need ids, with their files.
 Done = report.json PASS and check_contract.py green; UNVERIFIABLE is not a pass.
 Never loosen a layout or re-run the prover until it passes. Hard stop at 50
 minutes: report what is finished and what is not.
@@ -115,9 +115,10 @@ Also: <game>/work/meshes/install.luau for the assembly thread.
 
 TOOLS
 The roblox-3d-model skill. Route every asset by shape class FIRST:
-a model the game already has -> organic: the batch chain, stage 3 on the
-Hugging Face Space (1-2 meshes a day on free ZeroGPU) -> hard surface: Kiln ->
-out of Space quota or short on time: primitive_fallback T0+.
+a model the game already has -> everything else built in headless Blender (the
+creature route for creatures, bpy component builds for hard surface, bpy foliage
+for plants) -> the Hugging Face Space (1-2 meshes a day) or Kiln only if the
+manifest asks -> short on time: primitive_fallback T0+.
 No Kaggle: never kaggle_*.py.
 
 BOUNDARIES
@@ -201,7 +202,8 @@ wrong on its sheet, report it as wrong rather than passing it on.
 OBJECTIVE
 Author the effects listed in <game>/design/vfx.json (sheep dust puff, wolf lunge
 slash, lantern glow loop) by roblox-vfx's authoring route, with one consistent
-look for the whole game.
+look for the whole game. Ready before you start: <game>/work/refs.json with its
+stills, and the storyboard the user approved, <game>/design/storyboard.md.
 
 OUTPUT
 Per effect: a builder sim/effects/build_<e>.py (in the roblox-vfx skill), its

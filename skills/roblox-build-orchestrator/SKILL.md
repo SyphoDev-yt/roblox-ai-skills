@@ -112,7 +112,8 @@ bar, a dashboard), so a live count stays honest without anyone maintaining it by
 hand.
 
 Approval stops between sections are optional. A build can run every stage end to
-end on the go-ahead, asking only about real blockers, or stop after each section
+end on the go-ahead, asking only about real blockers and the storyboard approvals that
+VFX and cutscenes need, or stop after each section
 for people who want to check the work first. The ledger, the stall rule and the
 debts gate apply to both.
 
@@ -164,9 +165,10 @@ Two mechanical rules make the cap real, in this mode and in Mode B alike:
   It gates by default; `--list` prints without gating and is for reading
   mid-run, not for finishing one.
 
-- **Fallbacks are pre-authorised.** Attempt Tier 2 first on animation and SFX,
-  then fall back to Tier 1 without asking. An agent stopping to ask permission to
-  fall back is an intervention caused by an incomplete brief, which is a
+- **Fallbacks are pre-authorised.** On animation, attempt Tier 2 first, then fall back to
+  Tier 1 without asking. Sound has one route, the Creator Store by asset id
+  (`roblox-sfx`), unless the user asks for sounds made for the game. An agent stopping to
+  ask permission to fall back is an intervention caused by an incomplete brief, which is a
   self-inflicted tick on the counter.
 
 At the end, run `run_log.py decide`. In a solo run it reports the same numbers
@@ -250,8 +252,9 @@ to ship it to the parent, which re-imports the cost the split was buying. Sound
 stays cheap because nothing in this pipeline can hear; market research stays
 cheaper because it gathers and cites.
 
-Each is read-only with respect to Studio by construction. `maxTurns` on each one
-enforces the 30-minute stall rule mechanically rather than by watching a timer.
+Each is read-only with respect to Studio by construction. `maxTurns` caps the number of
+turns, not minutes: one Blender render can take many minutes inside a single turn, so the
+wall-clock stop goes in the brief (*Briefing a worker*).
 
 ## Briefing a worker
 

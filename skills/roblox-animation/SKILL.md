@@ -468,9 +468,9 @@ Things that will catch you (details in traps 29–34):
 - You **cannot** preview a pose by writing `.Transform` in edit mode; that is the
   animation channel and only the Animator applies it. Verify the axis map by
   forward kinematics through the attachments instead.
-- Studio tooling has blind spots: `capture_screenshot` fails while a script tab is
-  showing rather than the 3D viewport, and play-mode output may be unreachable  - 
-  so make the runtime script **diagnose itself on screen**, as the binder does.
+- Studio tooling has blind spots: a capture can fail while a script tab is showing rather
+  than the 3D viewport, so make the runtime script **diagnose itself on screen**, as the
+  binder does.
 
 Coordinate systems differ: **Roblox is +Y up / −Z forward, Blender is +Z up / −Y
 forward.**

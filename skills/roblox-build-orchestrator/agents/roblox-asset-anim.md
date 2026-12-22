@@ -40,7 +40,7 @@ Use the paths in your brief. If it gives none: specs in
 
 **1. Write `_intent` first.** It is one sentence in the spec saying what the clip
 must read as. If a prop is in the hand, research how that weapon class is really
-held and swung BEFORE authoring (SKILL.md step 3a), and put the answer in
+held and swung BEFORE authoring (SKILL.md step 2a), and put the answer in
 `_intent` ("head up, shaft crossing the lead shoulder"). The contact sheet is
 judged against this sentence. A wrong `_intent` passes every later check.
 
@@ -67,7 +67,7 @@ ffmpeg -start_number 0 -i "out/side_%03d.png" -vf "scale=240:-1,tile=6x6" sheet.
 
 Iterate on preview renders and the `"report": true` joint printout. Do not
 re-render to answer something a number can answer. Then do ONE final render with
-`"preview": false` and at least two views. Build the GIF (SKILL.md step 5), pull
+`"preview": false` and at least two views. Build the GIF (SKILL.md step 4), pull
 frames back out of the GIF and look at them. Judge the sheet against `_intent`
 (and against the reference, if there is one), never against itself. If they
 disagree, change the spec. Never relax a tolerance. A run that exited 0 proves
