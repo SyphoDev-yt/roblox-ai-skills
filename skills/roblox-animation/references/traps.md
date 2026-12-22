@@ -446,14 +446,13 @@ path.
 
 # Found 2026-10-17 (a custom-mesh R6 monster)
 
-## 38. anim_render.py's grip.json measures the hand's "rest" box on a POSED frame (OPEN)
+## 38. Read the hand's REST box before any key is inserted
 
-`C_rest` is read from the RightHand mesh's bounding box at whatever frame the scene is on
-after baking (the last frame), not at rest. With a raised arm it reported a Tool.Grip of
-(0.82, -2.13, 1.83) for a lantern whose real grip is ~0. The PROP LANDMARKS lines are
-correct (they matched an independent probe to 0.01 stud); only grip.json is wrong. Frame 0
-is not rest either (FK bones extrapolate the first beat backwards). Fix: capture the hand
-box before any keys are inserted. Until then, do not trust grip.json from an animated arm.
+`grip.json` is derived from the attach part's rest box (`C_rest`). Read after baking, that box
+comes from a posed frame: with a raised arm it gave a Tool.Grip of (0.82, -2.13, 1.83) for a
+lantern whose real grip is ~0. Frame 0 is not rest either (FK bones extrapolate the first beat
+backwards). `anim_render.py` captures the box before it inserts any key; do the same in any
+script of your own that needs a rest measurement.
 
 ## 39. A rigid R6 leg with a forward-pointing foot is LONGER swung back than forward
 
