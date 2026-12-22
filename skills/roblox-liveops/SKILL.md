@@ -327,10 +327,9 @@ impressions at midday, 42,452 by the end).
 ## Getting it into Studio when Rojo is down
 
 Use `create-roblox-game/scripts/push_sources.py` (scripts) and `rbxmx_apply.py`
-(UI). Both go through `studio_mcp.py luau --studio <name>`. `rbxmx_apply` wrote
-NO attributes until 2026-10-15, so a screen lost `IconName` / `ClosesPage`
-(empty close button that would not close) while every gate was green. It now
-decodes string, bool and number attributes. **Look at the screen in a
+(UI). Both go through `studio_mcp.py luau --studio <name>`. `rbxmx_apply` applies string,
+bool and number attributes only. A screen that lost `IconName` / `ClosesPage` passed every
+gate with an empty close button that would not close, so **look at the screen in a
 playtest, and click its close button by instance path.**
 
 ## What this skill never does

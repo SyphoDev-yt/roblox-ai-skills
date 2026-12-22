@@ -47,24 +47,19 @@ the stage boundaries and briefs can be retuned.
 
 ## The rule that decides the architecture
 
-**Fan out the asset block by default. The spine stays on one thread.**
+**Fan out the sizeable stages of the asset block. The spine stays on one thread.**
 
-An earlier rule said "solo is the default, fan-out has to be earned by a
-measurement". That rule was measured against wall-clock, which turned out to be
-the wrong meter. A solo run of the whole pipeline fit its clock and still cost far
-more than it needed to, for two reasons: every tool call re-sends the whole
-conversation, so cost grows closer to quadratic than linear over a long window
-(images are the worst case, and in a worker they stay in the worker); and
-per-agent model tiers only apply inside a subagent. `create-roblox-game` SKILL.md,
-*Running it*, has the full account. `--mode solo` still exists for a run that
-deliberately avoids workers.
+Fan-out saves tokens, not time: every tool call re-sends the whole conversation, so cost
+grows closer to quadratic than linear over a long window, and images are the worst case. In
+a worker they stay in the worker. A worker also pays for its own start-up reading, because
+it loads its whole stage skill before it does any work (`roblox-vfx` alone is about 110 KB).
+So give a stage a worker when it has enough assets to repay that, and do a stage of one or
+two assets on this thread. `create-roblox-game` SKILL.md, *Running it*, has the full
+account. `--mode solo` exists for a run that deliberately avoids workers.
 
-The original reasoning still limits WHAT fans out, so it is kept below. The best
-controlled evidence on multi-agent systems (Nature Machine Intelligence 2026, 260
-configurations with compute held constant) found that single-agent baseline
-performance is the strongest predictor of whether coordination helps, and that
-past a capability threshold extra agents make things *worse*. Anthropic's own
-multi-agent win is explained almost entirely by token spend, not by coordination.
+What may fan out is limited: single-agent baseline performance is the strongest predictor of
+whether coordination helps, and past a capability threshold extra agents make things *worse*
+(Nature Machine Intelligence 2026, 260 configurations with compute held constant).
 
 Two consequences:
 

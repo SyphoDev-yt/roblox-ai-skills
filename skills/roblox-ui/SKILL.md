@@ -268,10 +268,7 @@ python scripts/patterns.py motif --from <render_or_icon.png> --name mascot --out
 
 Upload it with the icons. Opacity 0.04-0.08 on a body, 0.06-0.10 on a card.
 
-**Preview fix (2026-12-03).** The PNG used to squeeze every icon into a `min(w, h)` square,
-which squashed non-square art (a 2.4:1 banner drew as a square) while Studio's
-`ScaleType.Fit` kept its shape. It now fits keeping aspect, as Studio does. Wide or tall art
-in older mockups looked smaller than it really was.
+**Icon aspect.** The PNG fits icons keeping their aspect, as Studio's `ScaleType.Fit` does.
 
 **Rojo**: 7.4.1 and 7.6.1 REFUSE a `.model.json` that uses any of these
 ("Unknown property UIShadow.Transparency"); measured 2026-12-03. `ui_build.py`

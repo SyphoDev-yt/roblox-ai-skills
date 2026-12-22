@@ -198,10 +198,9 @@ settings menu calls `Sfx.setVolume("Music", v)`; persisting the choice is the
 game's job. Ducking is a counted tween on the Music group: overlapping ducks hold
 the dip until the last ends.
 
-**Backward compatible.** A manifest from before takes (one `id` per sound) emits a
-one-take bank and `emit_bank.py` lists those roles as repeat risks. Gameplay code
-calling `Sfx.play(role, parent, pitchVary)` is unchanged; passing `pitchVary = 0`
-now means "play it straight", `nil` means "use the role's `vary`".
+**Old manifests.** A manifest with one `id` per sound emits a one-take bank, and
+`emit_bank.py` lists those roles as repeat risks. In `Sfx.play(role, parent, pitchVary)`,
+`pitchVary = 0` means "play it straight" and `nil` means "use the role's `vary`".
 
 Proven 2026-12-02 without Studio: the farm manifest re-picked from its saved
 Studio report gave 8 roles × 3 measured takes; the emitted SoundBank, SoundMix

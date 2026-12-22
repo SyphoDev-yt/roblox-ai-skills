@@ -217,37 +217,26 @@ The same rules are printed by `brief`/`resume` and copied into every
 
 ---
 
-## THE RUN DOES NOT STOP UNTIL THE GAME IS COMPLETE. THIS IS THE FIRST RULE.
+## The run ends when the game is complete
 
-**You may not hand back, summarise, or ask what to do next while the game is
-not finished. Not after a stage. Not after a good find. Not after a long
-stretch of work. Not to report progress. If the game does not yet run and play
-end to end, the only correct next action is to keep building it.**
+Keep building until the game runs and plays from start to finish. A finished stage, a good
+find, a large next stage and a heavily used budget are not stopping points: a run that
+stops there hands back meshes with no game around them.
 
-Written 2026-09-09 because a run stopped SIX TIMES with the game unplayable,
-each time with a tidy account of what had been fixed, and each time the user had
-to say "why are you stopping". Every one of those stops felt justified from
-inside the run - a stage had landed, a hard bug had been diagnosed, a budget
-looked tight. From outside, the deliverable was an unfinished game and a
-paragraph about it.
-
-**What "complete" means, and it is not negotiable:**
+**"Complete" means all five of these hold:**
 
 1. Every stage in the pipeline has run and produced its artifact.
 2. `validate.py --stage-gate` and `verify_wired.py` are both green.
-3. The game BOOTS in Studio, and the build stamp is in the Output.
+3. The game boots in Studio, and the build stamp is in the Output.
 4. A run can be **played from start to finish**: the loop begins, the core verb
-   works, every screen the design names opens, and the run reaches its end
-   state. Not "the systems exist" - PLAYED.
+   works, every screen the design names opens, and the run reaches its end state.
 5. The pre-handover matrix in `HANDOVER.md` is filled in, every row measured or
    explicitly UNTESTED.
 
-Until all five hold, there is nothing to report. Keep working.
+In section mode the same rule applies to the section: work until `section.py close N`
+passes, then stop there.
 
-**In section mode the same rule applies to the section:** until `section.py
-close N` passes there is nothing to report. When it passes, stop there.
-
-**The three things that are still allowed to interrupt a run**, and only these:
+**Three things may interrupt a run:**
 
 - A question whose answer changes what gets built and that you cannot settle
   from the brief, the code or a sensible default. Ask it in one line and carry
@@ -259,34 +248,11 @@ close N` passes there is nothing to report. When it passes, stop there.
   (`roblox-vfx` for original effects, `roblox-cutscene`). Show it, ask once, and carry on
   with everything that does not depend on the answer.
 
-"I have used a lot of budget", "this is a good stopping point", "the next part
-is large" and "I should check in" are **not** blockers. Neither is a stage
-boundary. If you find yourself writing a summary, check first whether the five
-conditions hold; if they do not, delete the summary and go back to work.
-
-**AND "I CANNOT VERIFY THIS" IS NOT A BLOCKER EITHER. IT IS AN INSTRUCTION TO
-FIND A CHEAPER WAY TO VERIFY.** Added 2026-09-09 after a run spent four sessions
-and most of a weekly budget and still handed back a broken game. The first
-attempt at fixing that made this rule softer - it added an escape hatch for
-"nothing I build can be checked" - and that was the wrong lesson, because a run
-that stops is exactly what this rule exists to prevent. **The problem was never
-that the run should have stopped. It was that the run chose the most expensive
-possible way to look at things and then ran out of budget.**
-
-Verification being blocked means the METHOD is wrong, not that the run is over.
-Climb down the ladder in `THE RUN HAS A TOKEN BUDGET` - a static check, a
-`execute_luau` probe returning a table, a numeric verdict - and keep building.
-Measured on that run: the question "did the skinned meshes upload correctly"
-was answered by ONE probe for about 300 tokens, after roughly twenty screenshots
-had failed to answer it. The cheap path was available the whole time.
-
-If the tool itself is broken - Studio wedged, the plugin on the wrong DataModel -
-**resetting the tool is cheap and fighting it is not.** Restart it and carry on.
-
-**A partial game is worth less than the sum of its parts.** Meshes with no game
-around them, a map nobody can walk, a HUD bound to nothing - each of those is a
-sunk cost until the loop closes. Stopping early does not bank the work, it
-strands it.
+**When a check is blocked, change the method.** Use the cheap-verification ladder in
+`THE RUN HAS A TOKEN BUDGET`: a static check, an `execute_luau` probe returning a table, a
+numeric verdict. One probe answered "did the skinned meshes upload correctly" for about 300
+tokens after twenty screenshots had not. If the tool itself is broken (Studio wedged, the
+plugin on the wrong DataModel), restart it and carry on.
 
 ---
 
@@ -413,47 +379,26 @@ clean. **It lives in `roblox-build-orchestrator/scripts/`, not here** - a bare
 `run_log.py` was looked for in this skill's own scripts, not found, and briefly
 written off as a gate that did not exist.
 
-### THE LOOP IS PLAYED BEFORE THE ART IS BUILT. THIS IS AN ORDERING RULE, NOT A SCOPE ONE.
+### The loop is played before the art is built
 
-**Stage 3 code, stage 4 map blockout, then PLAY IT. A human moves, the core verb
-works, the round starts and ends. Only then do stages 5-9 run.** Placeholder
-parts are the correct look for that playtest.
+**Stage 3 code, stage 4 map blockout, then play it: a human moves, the core verb works, the
+round starts and ends. Only then do stages 5-9 run.** Placeholder parts are the correct
+look for that playtest.
 
-**"Every stage runs" and "the loop is played first" are not in conflict, and
-confusing them cost one build most of its budget.** A herding game was scoped as
-full V1, all stages, at the user's explicit instruction - and I wrongly read that
-instruction as dictating ORDER as well as SCOPE. So meshes, textures, animations,
-VFX, SFX and UI art were all built against a loop nobody had ever played. When it
-was finally played, the flock spawned behind the camera and four HUD labels were
-bound to nothing. Both are ten-minute findings in hour one. Both were found in
-week two, after everything expensive had been built on top of them.
+This rule sets the order, not the scope: "every stage runs" and "the loop is played first"
+both hold. Art built on an unplayed loop may have to be rebuilt, which is the most
+expensive thing a run does, while the defects that first playtest finds (a flock spawning
+behind the camera, HUD labels bound to nothing) take minutes to fix in hour one.
 
-That project's own PRD had mandated a grey-box prototype first, for exactly this
-reason. **If the user overrules the prototype, that changes what gets built, not
-what order it gets built in - and if you think it changes the order, say so and
-let them decide, because they are choosing on your framing.**
+If the user overrules the prototype, that changes what gets built, not the order it gets
+built in. If you think it changes the order, say so and let them decide.
 
-Cost, not taste, is the argument here. Art built on an unverified loop is art
-that may have to be rebuilt, and rebuilding is the most expensive thing a run
-does. Five artifacts on that build were built complete and then discarded.
+### A tool you write during a run belongs to the skill, not to the project
 
-### A TOOL YOU WRITE DURING A RUN BELONGS TO THE SKILL, NOT TO THE PROJECT.
-
-**Before a stage is done: any script it needed that would help the NEXT build is
-copied into the owning skill's `scripts/`, parameterised so it takes paths as
-arguments. A tool left in `<project>/tools/` dies with the project.**
-
-Written 2026-09-09 after the user asked the obvious question: why were the tools
-not being baked into the skill? They were right, and the gap was in this file: nothing said where a new tool goes,
-so every one of them was written to solve today's problem in today's project and
-left there. That run produced eight genuinely reusable scripts - a skinned
-quadruped exporter, a cartoony map dressing generator, a Rojo-safe rbxmx bake, a
-dead-label gate proven to catch its own defect - and every one of them was
-sitting in an abandoned project's `tools/` directory. The next run would have
-rebuilt them from scratch, badly, exactly as they were built badly the first time.
-
-The existing rule ("the pipeline must live in files") only says *put it in a
-file*, and a project file satisfies that. This is the missing half.
+**When you create a script that does not exist yet and it would help the next build, put it
+in the owning skill's `scripts/`, taking paths as arguments.** A tool left in
+`<project>/tools/` is lost with the project. New capabilities are what gets stranded: an
+edit to an existing skill script is already in the right place.
 
 **Where things go:**
 
@@ -480,23 +425,8 @@ file*, and a project file satisfies that. This is the missing half.
    put it back. A check that cannot fail is not a check, and one that has never
    been seen failing is not known to be a check.
 
-**A NEW CAPABILITY is what gets stranded, not an edit.** The audit that followed
-this rule swept every project on the machine and found exactly one with stranded
-tooling. Previous runs had promoted their fixes correctly - because those were
-EDITS to scripts that already lived in a skill, so there was nowhere else to put
-them. The run that stranded fourteen scripts was the one that built two genuinely
-new capabilities (a quadruped rig-and-skin chain, and a map mesh pipeline). A new
-capability has no existing file to edit, so the natural home is the project, and
-that is the moment the promotion has to be deliberate.
-
-**So the trigger is: "I am creating a script that does not exist yet."** That is
-when it goes in the skill.
-
-**And prefer promoting a GATE over adding a paragraph here.** This file is past
-13,000 words, and the measured failure mode of that length is being skimmed - a
-complete and correct seven-rule cost section was read past and violated across an
-entire session by the agent that wrote it. A twenty-line script that exits 1
-does not depend on anybody reading anything.
+**Prefer promoting a gate over adding a paragraph here.** A script that exits 1 works
+whether or not anybody read this file.
 
 ### A GENERATED ASSET THAT NOTHING USES IS A FAILED STAGE, NOT A DONE ONE.
 
@@ -504,37 +434,14 @@ does not depend on anybody reading anything.
 of shipping code that loads it. If there is no such line, the stage is not
 finished - however good the artifact is and however green the gates are.**
 
-Written 2026-09-09 after a run was handed back four times as complete and was
-broken in four ways at once. Every one of the four is the SAME failure:
+Every gate this pipeline owns asks "is what I built self-consistent", never "is it the
+thing that was asked for". A sheep built from a stack of boxes, a map dressed with part
+primitives while painted meshes sit on disk, and HUD labels that render `--` forever all
+pass every one of them.
 
-| what was asked for | what shipped | the artifact that existed and was used by nothing |
-|---|---|---|
-| sheep, wolves, a dog | a stack of 19 **boxes** each | painted, decimated, normal-baked GLBs on disk |
-| a dressed map | the kit's **part primitives** - a tree was a brown box with green boxes on top | the whole mesh pipeline, wired to the creatures but never to the map |
-| a live HUD | four labels rendering `--` forever | a `Loadout` remote that did not exist; a roster with no `frozen` flag |
-
-Every gate passed on all three. `rojo build`, 53 specs, `selene`, `stylua`,
-`verify_wired.py`, the map prover, `verify_ui.py`. **A box is a real, internally
-consistent, existing part**, and every gate this pipeline owns asks "is what I
-built self-consistent", never "is it the thing that was asked for". The PNG
-mockup agreed with the game because both are drawn from the same tree.
-
-**THE MECHANISM, and it is the part to actually guard against: substitution with
-a rationale.** The run takes the cheaper path, writes a defensible comment
-explaining why, and the comment then becomes the record that stops the decision
-ever being revisited. Verbatim from the run's own source:
-
-> *"WHY RIGID PARTS RATHER THAN A SKINNED MESH. A skinned MeshPart is the
-> prettier answer and it is not reachable from here: it has to be UPLOADED
-> before Roblox will accept bones, and nothing in this run can verify that round
-> trip."*
-
-Every clause true; the conclusion false. The argument was defending the game's
-performance law - no Humanoid, no Animator, one bulk write per frame - and a
-skinned mesh breaks none of it: `Bone.Transform` is a plain property set, and a
-skinned creature puts ONE part into the `BulkMoveTo` where the boxes put
-nineteen. **The substitution was strictly worse on the very axis it was
-justified by.** The upload took four minutes and worked first time.
+**Guard against substitution with a rationale:** taking the cheaper path and writing a
+comment that justifies it. The comment then stops the decision from being revisited, even
+when its conclusion is wrong.
 
 So, concretely:
 
@@ -552,21 +459,11 @@ So, concretely:
   a stage produced and grep the shipping tree for its id or path. An asset with
   no reference is an open defect and goes in the handover as one.
 
-### EVERY STAGE RUNS. `skip` IS NOT AN ENDING.
+### Every stage runs. `skip` is not an ending.
 
-**A run does not get to choose which stages it does.** Meshes, animation and VFX
-are not optional polish that a working game can be declared without - they are
-three of the six things the brief asks for, and a build that ships without them
-has not built the game, it has built the parts of the game that were easy.
-
-Measured 2026-09-02, and it is the reason this section exists. A run delivered a
-complete, playable RPG with all four code gates green, a PASSing map prover and a
-green handover gate, having marked meshes, animation and VFX `skip` and taken
-their fallbacks. Every gate agreed it was finished. The user opened it, went
-looking for the KeyframeSequences, and found none - because none had ever been
-authored. The honest report said so; that was not the problem. The problem was
-that **the pipeline had no way to disagree with the run about it**, so "I chose
-not to do that stage" and "that stage is done" produced the same green.
+**A run does not choose which stages it does.** Meshes, animation and VFX are three of the
+things the brief asks for, not polish: a build without them is not the game, and a green
+gate cannot tell "I chose not to do that stage" from "that stage is done".
 
 So:
 
@@ -1406,17 +1303,9 @@ asset and a reason, and **at handover reconciles every planned name against that
 stage's manifest.** A stage can be `done`, its artifact can exist, and the
 Knight's sword can still be missing from it - that is now a FAIL.
 
-**Why this is the root fix, and the `skip` check was only the symptom.**
-Measured 2026-09-02: a run shipped without meshes, animation or VFX, and every
-gate agreed. The skip check was added, and it would have caught that particular
-run. But it would not have caught a run that built *three of four* swords, or one
-that gave every enemy the same single attack animation. The deeper fault was that
-**nothing ever wrote down what the game needed**, so "meshes" was an activity
-that could be declined rather than four named swords that would visibly be
-absent. A pipeline that lists only stage names cannot tell a skipped stage from a
-finished one, and cannot tell a half-finished stage from either.
-
-Plan first, and skipping stops being a decision anyone can make.
+**Why the plan names assets, not just stages:** a list of stage names cannot tell a
+skipped stage from a finished one, or three of four swords from all four. Four named
+swords, each with a reason, are visibly absent when one is missing.
 
 ### JUDGE AN ASSET IN THE CONTEXT IT SHIPS IN
 
@@ -1477,10 +1366,10 @@ manifest lists *measured* bounds; sfx roles filled equals roles requested;
 
 ## Running it
 
-**FAN OUT THE ASSET BLOCK. This is the default now, and it was earned.**
-
-Stages 4-9 run as parallel `roblox-asset-*` workers. Stages 0-2b and 10-12 stay
-on one thread. Wrap the run in the orchestrator's ledger either way:
+**Fan out the asset block.** Stages 4-9 run as parallel `roblox-asset-*` workers, one per
+stage that has enough assets to repay a worker's start-up reading (each worker first loads
+its whole stage skill). Do a stage of one or two assets on this thread. Stages 0-2b and
+10-12 stay on one thread. Wrap the run in the orchestrator's ledger either way:
 
 ```bash
 python ~/.claude/skills/roblox-build-orchestrator/scripts/run_log.py init --dir <abs game>/build-runs --run coin-dash --mode fanout
