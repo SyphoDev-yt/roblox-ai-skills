@@ -416,6 +416,19 @@ def p8_symmetry(m, tol=0.05):
         # subtends a real arc; members spanning under 45 degrees are a group seen from afar.
         if 360.0 - max(gaps) < 45.0:
             continue
+        # A STRAIGHT ROW IS NOT A RING. Three or more points on one line can never lie on a
+        # circle, so judging their angular spacing is meaningless: on a map with six parallel
+        # lanes, the lane floors (all at one z) failed as an uneven ring. Only exact rows are
+        # exempt (every centre within 0.5 stud of the line).
+        x0, z0 = members[0].centre[0], members[0].centre[2]
+        far = max(members, key=lambda b: math.hypot(b.centre[0] - x0, b.centre[2] - z0))
+        dx, dz = far.centre[0] - x0, far.centre[2] - z0
+        length = math.hypot(dx, dz)
+        if length > 1e-6 and all(abs(dx * (b.centre[2] - z0) - dz * (b.centre[0] - x0)) / length <= 0.5
+                                 for b in members):
+            rows.append(f"{len(members)} congruent parts ({members[0].name} ...) stand in one straight "
+                        f"row - a row, not a ring")
+            continue
         want = 360.0 / len(angles)
         bad_angle = max(abs(g - want) for g in gaps) > 1.0
         bad_radius = spread > tol
