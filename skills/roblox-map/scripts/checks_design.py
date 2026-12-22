@@ -361,9 +361,30 @@ def p16_enclosure(m, r, Check, PASS, FAIL, WARN, INFO, step=4.0, min_h=None):
                  + [(x, z1) for x in _frange(x0, x1, step)]
                  + [(x0, z) for z in _frange(z0, z1, step)]
                  + [(x1, z) for z in _frange(z0, z1, step)])
+
+    # A POLYGON RING IS NOT ON ITS CIRCLE. A ring of 16 walls with inradius 204 has its
+    # corners at 208, so a walk at any one radius leaves the walls somewhere and reports
+    # gaps on a sealed map. In circle mode a sample is sealed when the radial line through
+    # it, from 0.85R to 1.2R, crosses a tall enough barrier (the exact yawed box, not its
+    # AABB). A missing wall leaves every ray in its arc uncovered, so a real gap still fails.
+    def radial_covered(px, pz):
+        rr = math.hypot(px - ccx, pz - ccz) or 1.0
+        ux, uz = (px - ccx) / rr, (pz - ccz) / rr
+        t = 0.85 * rr
+        while t <= 1.2 * rr:
+            qx, qz = ccx + ux * t, ccz + uz * t
+            for b in bars:
+                if b.size[1] < min_h:
+                    continue
+                lx, _, lz = b.to_local((qx, b.centre[1], qz))
+                if abs(lx) <= b.size[0] / 2 and abs(lz) <= b.size[2] / 2:
+                    return True
+            t += 0.5
+        return False
+
     for px, pz in edges:
         total += 1
-        if not covered(px, pz):
+        if not (radial_covered(px, pz) if circ else covered(px, pz)):
             gaps.append((round(px), round(pz)))
 
     outside = 0
